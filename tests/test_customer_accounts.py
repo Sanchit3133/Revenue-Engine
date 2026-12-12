@@ -57,7 +57,7 @@ class TestCustomerPasswordlessAccounts(unittest.TestCase):
         self.assertIn(b"sign-in link has been sent", response.data)
         self.assertEqual(sender.call_count, 1)
         body = sender.call_args.kwargs["body"]
-        match = re.search(r"https://app\\.example\\.com/customer/verify\\?token=([A-Za-z0-9_-]+)", body)
+        match = re.search(r"https://app\.example\.com/customer/verify\?token=([A-Za-z0-9_-]+)", body)
         self.assertIsNotNone(match)
         return match.group(1)
 
