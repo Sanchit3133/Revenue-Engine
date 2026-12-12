@@ -62,14 +62,29 @@ class TestClientRequestWorkflow(unittest.TestCase):
         self.db_patch.stop()
         self.tmp.cleanup()
 
+    def _login_customer(self, email):
+        with database.connect() as conn:
+            conn.execute(
+                "INSERT INTO customers(email) VALUES(?) ON CONFLICT(email) DO NOTHING",
+                (email.lower(),),
+            )
+            customer = conn.execute("SELECT id FROM customers WHERE email=?", (email.lower(),)).fetchone()
+            conn.commit()
+        with self.client.session_transaction() as sess:
+            sess["customer_id"] = int(customer["id"])
+            sess["customer_email"] = email.lower()
+            sess["customer_csrf_token"] = "test-customer-csrf"
+        return int(customer["id"])
+
     def _consented_consultation(self):
+        customer_id = self._login_customer("owner@example.com")
         public_id = "consultation-test-001"
         with database.connect() as conn:
             conn.execute(
                 """INSERT INTO consultation_submissions
-                   (public_id,business_name,email,stage,consent_at,data_json)
-                   VALUES(?,?,?,?,?,?)""",
-                (public_id, "Example Coaching", "owner@example.com", "BUDGET_DISCLOSED", "2026-10-15T00:00:00+00:00", "{}"),
+                   (public_id,customer_id,business_name,email,stage,consent_at,data_json)
+                   VALUES(?,?,?,?,?,?,?)""",
+                (public_id, customer_id, "Example Coaching", "owner@example.com", "BUDGET_DISCLOSED", "2026-10-15T00:00:00+00:00", "{}"),
             )
             conn.commit()
         consultation_data = {
@@ -93,6 +108,7 @@ class TestClientRequestWorkflow(unittest.TestCase):
             sess["consultation_public_id"] = public_id
 
     def test_delivery_request_requires_completed_consented_consultation(self):
+        self._login_customer("owner@example.com")
         page = self.client.get("/client/request")
         token = _csrf(page)
         with patch("app.web.client_requests.generate_landing_page_draft") as generator, patch("app.web.client_requests.notify_owner") as notify:
@@ -138,6 +154,7 @@ class TestClientRequestWorkflow(unittest.TestCase):
         self.assertEqual(row["notification_status"], "sent")
 
     def test_support_request_must_match_existing_reference_and_email(self):
+        self._login_customer("other@example.com")
         with database.connect() as conn:
             conn.execute(
                 """INSERT INTO client_requests(public_id,business_name,email,request_type,message,status)
