@@ -322,9 +322,9 @@ def create_or_resend_payment_link(request_id: int):
         else:
             conn.execute(
                 """INSERT INTO payments
-                   (lead_id,provider,amount,currency,status,client_request_public_id)
-                   VALUES (NULL,'razorpay',?,?,'order_creating',?)""",
-                (amount_minor, currency, row["public_id"]),
+                   (lead_id,provider,amount,currency,status,client_request_public_id,customer_id)
+                   VALUES (NULL,'razorpay',?,?,'order_creating',?,?)""",
+                (amount_minor, currency, row["public_id"], row["customer_id"]),
             )
             payment_row_id = int(conn.execute("SELECT id FROM payments WHERE client_request_public_id=? ORDER BY id DESC LIMIT 1", (row["public_id"],)).fetchone()[0])
             conn.execute(
