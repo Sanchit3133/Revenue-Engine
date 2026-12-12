@@ -32,6 +32,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     from app.web.assistant import assistant_bp
     from app.web.admin import admin_bp
     from app.web.payment_checkout import payment_checkout_bp
+    from app.web.customer import customer_bp
 
     app.register_blueprint(web_bp)
     app.register_blueprint(webhooks_bp)
@@ -39,6 +40,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.register_blueprint(assistant_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(payment_checkout_bp)
+    app.register_blueprint(customer_bp)
 
 
     @app.errorhandler(413)

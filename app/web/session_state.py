@@ -92,7 +92,18 @@ def save_consultation(data: dict[str, Any]) -> None:
     token_hash = (data.get("handoff_token_hash") or "").strip()
     now = datetime.now(timezone.utc).isoformat()
 
+    customer_id = session.get("customer_id")
+    if not isinstance(customer_id, int) or customer_id < 1:
+        customer_id = None
+
     with connect() as conn:
+        if customer_id is not None:
+            account = conn.execute(
+                "SELECT id FROM customers WHERE id=? AND email=?",
+                (customer_id, email),
+            ).fetchone()
+            if account is None:
+                customer_id = None
         if token_hash:
             token_row = conn.execute(
                 """SELECT lead_id, used_at, consultation_public_id, expires_at
@@ -122,10 +133,11 @@ def save_consultation(data: dict[str, Any]) -> None:
 
         conn.execute(
             """INSERT INTO consultation_submissions
-               (public_id, lead_id, business_name, email, website, stage, consent_at, data_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               (public_id, lead_id, customer_id, business_name, email, website, stage, consent_at, data_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(public_id) DO UPDATE SET
                    lead_id=excluded.lead_id,
+                   customer_id=COALESCE(excluded.customer_id, consultation_submissions.customer_id),
                    business_name=excluded.business_name,
                    email=excluded.email,
                    website=excluded.website,
@@ -135,6 +147,7 @@ def save_consultation(data: dict[str, Any]) -> None:
             (
                 public_id,
                 int(lead_id) if lead_id not in (None, "") else None,
+                customer_id,
                 (data.get("business_name") or "").strip() or "Consultation",
                 email,
                 (data.get("website") or "").strip() or None,

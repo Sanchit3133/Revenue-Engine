@@ -63,13 +63,31 @@ CREATE TABLE IF NOT EXISTS state_events (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (lead_id) REFERENCES leads(id)
 );
+CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_login_at TEXT
+);
+CREATE TABLE IF NOT EXISTS customer_login_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    next_path TEXT NOT NULL DEFAULT '/customer',
+    expires_at TEXT NOT NULL,
+    used_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS payments (
     id INTEGER PRIMARY KEY AUTOINCREMENT, lead_id INTEGER, provider TEXT,
     provider_payment_id TEXT UNIQUE, amount INTEGER,
     currency TEXT DEFAULT 'INR', status TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, provider_order_id TEXT,
     client_request_public_id TEXT, checkout_token_hash TEXT, checkout_expires_at TEXT,
-    FOREIGN KEY (lead_id) REFERENCES leads(id)
+    customer_id INTEGER,
+    FOREIGN KEY (lead_id) REFERENCES leads(id),
+    FOREIGN KEY (customer_id) REFERENCES customers(id)
 );
 CREATE TABLE IF NOT EXISTS market_validations (
     country TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'RESEARCH_REQUIRED',
@@ -110,12 +128,13 @@ CREATE TABLE IF NOT EXISTS follow_up_schedule (
 
 CREATE TABLE IF NOT EXISTS consultation_submissions (
     id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT NOT NULL UNIQUE,
-    lead_id INTEGER,
+    lead_id INTEGER, customer_id INTEGER,
     business_name TEXT NOT NULL, email TEXT NOT NULL, website TEXT,
     stage TEXT NOT NULL, consent_at TEXT NOT NULL, data_json TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (lead_id) REFERENCES leads(id)
+    FOREIGN KEY (lead_id) REFERENCES leads(id),
+    FOREIGN KEY (customer_id) REFERENCES customers(id)
 );
 CREATE TABLE IF NOT EXISTS consultation_handoff_tokens (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -129,7 +148,7 @@ CREATE TABLE IF NOT EXISTS consultation_handoff_tokens (
 );
 CREATE TABLE IF NOT EXISTS client_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT NOT NULL UNIQUE,
-    consultation_public_id TEXT, related_request_public_id TEXT,
+    consultation_public_id TEXT, customer_id INTEGER, related_request_public_id TEXT,
     consent_at TEXT, business_name TEXT NOT NULL, email TEXT NOT NULL,
     request_type TEXT NOT NULL DEFAULT 'delivery', message TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'PENDING', draft_filename TEXT,
@@ -138,7 +157,8 @@ CREATE TABLE IF NOT EXISTS client_requests (
     payment_reference TEXT, approval_note TEXT, notification_status TEXT,
     delivery_message_id TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, approved_at TEXT,
-    delivered_at TEXT
+    delivered_at TEXT,
+    FOREIGN KEY (customer_id) REFERENCES customers(id)
 );
 CREATE TABLE IF NOT EXISTS consultation_messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT, consultation_public_id TEXT NOT NULL,
@@ -212,9 +232,14 @@ _MIGRATION_COLUMNS = {
         "client_request_public_id": "TEXT",
         "checkout_token_hash": "TEXT",
         "checkout_expires_at": "TEXT",
+        "customer_id": "INTEGER REFERENCES customers(id)",
     },
     "webhook_events": {"payload_json": "TEXT"},
-    "consultation_submissions": {"lead_id": "INTEGER REFERENCES leads(id)"},
+    "consultation_submissions": {
+        "lead_id": "INTEGER REFERENCES leads(id)",
+        "customer_id": "INTEGER REFERENCES customers(id)",
+    },
+    "client_requests": {"customer_id": "INTEGER REFERENCES customers(id)"},
 }
 
 _MIGRATION_INDEXES = (
@@ -232,6 +257,12 @@ _MIGRATION_INDEXES = (
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_one_checkout_per_request ON payments(client_request_public_id) WHERE client_request_public_id IS NOT NULL AND status NOT IN ('order_failed','cancelled')",
     "CREATE INDEX IF NOT EXISTS idx_consultations_email ON consultation_submissions(email)",
     "CREATE INDEX IF NOT EXISTS idx_consultations_updated ON consultation_submissions(updated_at)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_email_normalized ON customers(LOWER(TRIM(email)))",
+    "CREATE INDEX IF NOT EXISTS idx_customer_login_email_created ON customer_login_tokens(email, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_consultations_customer ON consultation_submissions(customer_id, updated_at)",
+    "CREATE INDEX IF NOT EXISTS idx_client_requests_customer ON client_requests(customer_id, updated_at)",
+    "CREATE INDEX IF NOT EXISTS idx_payments_customer ON payments(customer_id, id)",
+
     "CREATE INDEX IF NOT EXISTS idx_outreach_events_outreach ON outreach_events(outreach_id)",
 )
 

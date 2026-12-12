@@ -52,6 +52,14 @@ class TestDatabaseMigrations(unittest.TestCase):
                     )
                     self.assertEqual(migrated.execute("SELECT COUNT(*) FROM consultation_submissions").fetchone()[0], 0)
                     self.assertEqual(migrated.execute("SELECT COUNT(*) FROM webhook_events").fetchone()[0], 0)
+                    customer_columns = {row["name"] for row in migrated.execute("PRAGMA table_info(customers)")}
+                    consultation_columns = {row["name"] for row in migrated.execute("PRAGMA table_info(consultation_submissions)")}
+                    request_columns = {row["name"] for row in migrated.execute("PRAGMA table_info(client_requests)")}
+                    payment_columns = {row["name"] for row in migrated.execute("PRAGMA table_info(payments)")}
+                    self.assertIn("email", customer_columns)
+                    self.assertIn("customer_id", consultation_columns)
+                    self.assertIn("customer_id", request_columns)
+                    self.assertIn("customer_id", payment_columns)
 
 
 if __name__ == "__main__":

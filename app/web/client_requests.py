@@ -6,7 +6,7 @@ import secrets
 import time
 from email.utils import parseaddr
 
-from flask import Blueprint, render_template, request, session
+from flask import Blueprint, redirect, render_template, request, session, url_for
 
 from app.ai_client import generate_landing_page_draft
 from app.config import settings
@@ -14,6 +14,7 @@ from app.database import connect
 from app.notifications import notify_owner
 from app.services import get_service
 from app.web.session_state import get_current_consultation
+from app.web.customer import _customer_required
 
 client_requests_bp = Blueprint("client_requests", __name__)
 _ALLOWED_TYPES = {"delivery", "revision", "not_satisfied", "delivery_issue"}
@@ -43,6 +44,33 @@ def _csrf_valid(value: str) -> bool:
 
 @client_requests_bp.route("/client/request", methods=["GET", "POST"])
 def client_request():
+    customer = _customer_required()
+    if customer is None:
+        next_path = request.full_path[:-1] if request.full_path.endswith("?") else request.full_path
+        return redirect(url_for("customer.customer_login", next=next_path))
+
+    # A customer may select one of their previous consultations from the portal.
+    requested_consultation = request.args.get("consultation") if request.method == "GET" else None
+    candidate_id = requested_consultation or session.get("consultation_public_id")
+    with connect() as conn:
+        selected = None
+        if isinstance(candidate_id, str) and candidate_id:
+            selected = conn.execute(
+                """SELECT public_id FROM consultation_submissions
+                   WHERE public_id=? AND customer_id=?""",
+                (candidate_id, int(customer["id"])),
+            ).fetchone()
+        if selected is None:
+            selected = conn.execute(
+                """SELECT public_id FROM consultation_submissions
+                   WHERE customer_id=? ORDER BY updated_at DESC,id DESC LIMIT 1""",
+                (int(customer["id"]),),
+            ).fetchone()
+    if selected:
+        session["consultation_public_id"] = selected["public_id"]
+    else:
+        session.pop("consultation_public_id", None)
+
     consultation = get_current_consultation()
     csrf_token = _csrf_token()
     error = None
@@ -65,6 +93,8 @@ def client_request():
 
             if not business_name:
                 error = "Please enter your business name."
+            elif email != str(customer["email"]).strip().lower():
+                error = "Use the verified email address for your customer account."
             elif request_type == "delivery" and not (
                 isinstance(consultation, dict)
                 and consultation.get("contact_consent")
@@ -146,13 +176,14 @@ def client_request():
                 with connect() as conn:
                     conn.execute(
                         """INSERT INTO client_requests
-                           (public_id, consultation_public_id, related_request_public_id, consent_at,
+                           (public_id, consultation_public_id, customer_id, related_request_public_id, consent_at,
                             business_name, email, request_type, message, status, draft_filename,
                             draft_content, draft_content_type, draft_source, draft_error, notification_status)
-                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_REVIEW', ?, ?, 'text/html', ?, ?, 'pending')""",
+                           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_REVIEW', ?, ?, 'text/html', ?, ?, 'pending')""",
                         (
                             public_id,
                             consultation.get("submission_public_id"),
+                            int(customer["id"]),
                             related_ref or None,
                             created_at,
                             business_name,
@@ -190,6 +221,7 @@ def client_request():
         "client_request.html",
         csrf_token=csrf_token,
         consultation=consultation,
+        customer_email=customer["email"],
         error=error,
         submitted=submitted,
         request_ref=request_ref,
