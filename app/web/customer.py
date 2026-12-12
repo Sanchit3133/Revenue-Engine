@@ -114,39 +114,39 @@ def customer_login():
                         )
                         conn.commit()
 
-                base = (getattr(settings, "public_app_url", None) or "").strip().rstrip("/")
-                parsed = urlsplit(base)
-                if parsed.scheme.lower() != "https" or not parsed.hostname or parsed.username or parsed.password:
-                    result = {"success": False, "reason": "public_app_url_not_https", "uncertain": False}
-                else:
-                    verify_url = base + url_for("customer.customer_verify", token=raw_token)
-                    body = (
-                        "Hello,\n\n"
-                        "Use the secure link below to sign in to your Revenue Engine customer account. "
-                        "This link expires in 20 minutes and can be used once.\n\n"
-                        f"{verify_url}\n\n"
-                        "If you did not request this link, you can ignore this email.\n\n"
-                        "Revenue Engine"
-                    )
-                    try:
-                        result = send_brevo_email(
-                            to_email=email,
-                            subject="Your Revenue Engine sign-in link",
-                            body=body,
-                        )
-                    except Exception:
-                        result = {"success": False, "uncertain": True, "reason": "provider_outcome_uncertain"}
-
-                if not result.get("success") and not result.get("uncertain"):
-                    with connect() as conn:
-                        conn.execute(
-                            "DELETE FROM customer_login_tokens WHERE token_hash=? AND used_at IS NULL",
-                            (token_hash,),
-                        )
-                        conn.commit()
                 if not error:
+                    base = (getattr(settings, "public_app_url", None) or "").strip().rstrip("/")
+                    parsed = urlsplit(base)
+                    if parsed.scheme.lower() != "https" or not parsed.hostname or parsed.username or parsed.password:
+                        result = {"success": False, "reason": "public_app_url_not_https", "uncertain": False}
+                    else:
+                        verify_url = base + url_for("customer.customer_verify", token=raw_token)
+                        body = (
+                            "Hello,\\n\\n"
+                            "Use the secure link below to sign in to your Revenue Engine customer account. "
+                            "This link expires in 20 minutes and can be used once.\\n\\n"
+                            f"{verify_url}\\n\\n"
+                            "If you did not request this link, you can ignore this email.\\n\\n"
+                            "Revenue Engine"
+                        )
+                        try:
+                            result = send_brevo_email(
+                                to_email=email,
+                                subject="Your Revenue Engine sign-in link",
+                                body=body,
+                            )
+                        except Exception:
+                            result = {"success": False, "uncertain": True, "reason": "provider_outcome_uncertain"}
+                    if not result.get("success") and not result.get("uncertain"):
+                        with connect() as conn:
+                            conn.execute(
+                                "DELETE FROM customer_login_tokens WHERE token_hash=? AND used_at IS NULL",
+                                (token_hash,),
+                            )
+                            conn.commit()
                     # Deliberately generic: do not reveal whether an email/account exists.
                     sent = True
+
 
     if _customer_required():
         return redirect(next_path)
