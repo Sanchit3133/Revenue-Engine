@@ -122,11 +122,11 @@ def customer_login():
                     else:
                         verify_url = base + url_for("customer.customer_verify", token=raw_token)
                         body = (
-                            "Hello,\\n\\n"
+                            "Hello,\n\n"
                             "Use the secure link below to sign in to your Revenue Engine customer account. "
-                            "This link expires in 20 minutes and can be used once.\\n\\n"
-                            f"{verify_url}\\n\\n"
-                            "If you did not request this link, you can ignore this email.\\n\\n"
+                            "This link expires in 20 minutes and can be used once.\n\n"
+                            f"{verify_url}\n\n"
+                            "If you did not request this link, you can ignore this email.\n\n"
                             "Revenue Engine"
                         )
                         try:
