@@ -147,11 +147,12 @@ class TestClientRequestWorkflow(unittest.TestCase):
         notify.assert_called_once()
         self.assertIn("https://revenue.example.com/owner", notify.call_args.args[1])
         with database.connect() as conn:
-            row = conn.execute("SELECT status,draft_content,draft_source,notification_status FROM client_requests").fetchone()
+            row = conn.execute("SELECT status,draft_content,draft_source,notification_status,customer_id FROM client_requests").fetchone()
         self.assertEqual(row["status"], "PENDING_REVIEW")
         self.assertEqual(row["draft_content"], generated[1])
         self.assertEqual(row["draft_source"], "template_fallback")
         self.assertEqual(row["notification_status"], "sent")
+        self.assertIsNotNone(row["customer_id"])
 
     def test_support_request_must_match_existing_reference_and_email(self):
         self._login_customer("other@example.com")
