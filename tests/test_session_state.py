@@ -52,8 +52,11 @@ class TestServerSideConsultationState(unittest.TestCase):
             self.assertTrue(public_id)
             self.assertNotIn("consultation", sess)
         next_page = self.client.get("/client/request")
-        self.assertEqual(next_page.status_code, 200)
-        self.assertIn(b"Example Coaching", next_page.data)
+        self.assertEqual(next_page.status_code, 302)
+        self.assertIn("/customer/login?next=/client/request", next_page.headers["Location"])
+        login_page = self.client.get(next_page.headers["Location"])
+        self.assertEqual(login_page.status_code, 200)
+        self.assertIn(b"Sign in to your customer account", login_page.data)
         with database.connect() as conn:
             row = conn.execute("SELECT data_json FROM consultation_submissions WHERE public_id=?", (public_id,)).fetchone()
         self.assertEqual(json.loads(row["data_json"]["contact_consent"] if isinstance(row["data_json"], dict) else row["data_json"])["contact_consent"], True)
