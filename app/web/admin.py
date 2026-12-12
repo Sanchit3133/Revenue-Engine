@@ -258,7 +258,7 @@ def create_or_resend_payment_link(request_id: int):
     with connect() as conn:
         row = conn.execute(
             """SELECT id,public_id,business_name,email,request_type,status,consent_at,
-                      draft_filename,draft_content,scope_confirmed
+                      draft_filename,draft_content,scope_confirmed,customer_id
                FROM client_requests WHERE id=?""",
             (request_id,),
         ).fetchone()
