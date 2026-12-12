@@ -240,6 +240,7 @@ _MIGRATION_COLUMNS = {
         "customer_id": "INTEGER REFERENCES customers(id)",
     },
     "client_requests": {"customer_id": "INTEGER REFERENCES customers(id)"},
+    "client_requests": {"customer_id": "INTEGER REFERENCES customers(id)"},
 }
 
 _MIGRATION_INDEXES = (
@@ -257,6 +258,11 @@ _MIGRATION_INDEXES = (
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_one_checkout_per_request ON payments(client_request_public_id) WHERE client_request_public_id IS NOT NULL AND status NOT IN ('order_failed','cancelled')",
     "CREATE INDEX IF NOT EXISTS idx_consultations_email ON consultation_submissions(email)",
     "CREATE INDEX IF NOT EXISTS idx_consultations_updated ON consultation_submissions(updated_at)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_email_normalized ON customers(LOWER(TRIM(email)))",
+    "CREATE INDEX IF NOT EXISTS idx_customer_login_email_created ON customer_login_tokens(email, created_at)",
+    "CREATE INDEX IF NOT EXISTS idx_consultations_customer ON consultation_submissions(customer_id, updated_at)",
+    "CREATE INDEX IF NOT EXISTS idx_client_requests_customer ON client_requests(customer_id, updated_at)",
+    "CREATE INDEX IF NOT EXISTS idx_payments_customer ON payments(customer_id, id)",
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_email_normalized ON customers(LOWER(TRIM(email)))",
     "CREATE INDEX IF NOT EXISTS idx_customer_login_email_created ON customer_login_tokens(email, created_at)",
     "CREATE INDEX IF NOT EXISTS idx_consultations_customer ON consultation_submissions(customer_id, updated_at)",
