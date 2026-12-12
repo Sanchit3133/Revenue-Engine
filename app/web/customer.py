@@ -95,11 +95,24 @@ def customer_login():
                 now = datetime.now(timezone.utc)
                 expires_at = (now + timedelta(minutes=20)).isoformat()
                 with connect() as conn:
-                    conn.execute(
-                        "INSERT INTO customer_login_tokens(email,token_hash,next_path,expires_at) VALUES(?,?,?,?)",
-                        (email, token_hash, next_path, expires_at),
-                    )
-                    conn.commit()
+                    recent = conn.execute(
+                        "SELECT COUNT(*) FROM customer_login_tokens WHERE email=? AND created_at>=?",
+                        (email, (now - timedelta(hours=1)).isoformat()),
+                    ).fetchone()[0]
+                    if int(recent) >= 5:
+                        error = "Too many sign-in link requests for this address. Please try again later."
+                    else:
+                        conn.execute(
+                            "UPDATE customer_login_tokens SET used_at=? WHERE email=? AND used_at IS NULL",
+                            (now.isoformat(), email),
+                        )
+                        conn.execute(
+                            """INSERT INTO customer_login_tokens
+                               (email,token_hash,next_path,expires_at,created_at)
+                               VALUES(?,?,?,?,?)""",
+                            (email, token_hash, next_path, expires_at, now.isoformat()),
+                        )
+                        conn.commit()
 
                 base = (getattr(settings, "public_app_url", None) or "").strip().rstrip("/")
                 parsed = urlsplit(base)
@@ -131,8 +144,9 @@ def customer_login():
                             (token_hash,),
                         )
                         conn.commit()
-                # Deliberately generic: do not reveal whether an email/account exists.
-                sent = True
+                if not error:
+                    # Deliberately generic: do not reveal whether an email/account exists.
+                    sent = True
 
     if _customer_required():
         return redirect(next_path)
@@ -141,34 +155,43 @@ def customer_login():
     )
 
 
-@customer_bp.get("/customer/verify")
+@customer_bp.route("/customer/verify", methods=["GET", "POST"])
 def customer_verify():
-    raw_token = (request.args.get("token") or "").strip()
+    raw_token = (request.values.get("token") or "").strip()
     if len(raw_token) < 32 or len(raw_token) > 200:
         return render_template("customer_login_result.html", success=False), 400
 
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
     now = datetime.now(timezone.utc)
-    now_iso = now.isoformat()
     with connect() as conn:
         token_row = conn.execute(
             "SELECT id,email,next_path,expires_at,used_at FROM customer_login_tokens WHERE token_hash=?",
             (token_hash,),
         ).fetchone()
-        if token_row is None or token_row["used_at"] is not None:
-            return render_template("customer_login_result.html", success=False), 400
-        try:
-            expiry = datetime.fromisoformat(str(token_row["expires_at"]))
-            if expiry.tzinfo is None:
-                expiry = expiry.replace(tzinfo=timezone.utc)
-        except (TypeError, ValueError):
-            return render_template("customer_login_result.html", success=False), 400
-        if expiry <= now:
-            return render_template("customer_login_result.html", success=False), 400
+    if token_row is None or token_row["used_at"] is not None:
+        return render_template("customer_login_result.html", success=False), 400
+    try:
+        expiry = datetime.fromisoformat(str(token_row["expires_at"]))
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return render_template("customer_login_result.html", success=False), 400
+    if expiry <= now:
+        return render_template("customer_login_result.html", success=False), 400
 
+    if request.method == "GET":
+        return render_template(
+            "customer_verify.html", token=raw_token, csrf_token=_csrf_token()
+        )
+
+    if not _csrf_valid(request.form.get("csrf_token", "")):
+        abort(400, description="Invalid CSRF token")
+
+    now_iso = now.isoformat()
+    with connect() as conn:
         claimed = conn.execute(
-            "UPDATE customer_login_tokens SET used_at=? WHERE id=? AND used_at IS NULL",
-            (now_iso, token_row["id"]),
+            "UPDATE customer_login_tokens SET used_at=? WHERE id=? AND used_at IS NULL AND expires_at>?",
+            (now_iso, token_row["id"], now_iso),
         )
         if claimed.rowcount != 1:
             return render_template("customer_login_result.html", success=False), 400
@@ -182,7 +205,7 @@ def customer_verify():
         )
         customer = conn.execute("SELECT id FROM customers WHERE email=?", (email,)).fetchone()
         customer_id = int(customer["id"])
-        # A verified mailbox is the proof required to attach that email's historic records.
+        # A verified mailbox is the proof required to attach its historic records.
         conn.execute(
             """UPDATE consultation_submissions SET customer_id=?
                WHERE LOWER(TRIM(email))=? AND (customer_id IS NULL OR customer_id=?)""",
@@ -200,11 +223,20 @@ def customer_verify():
                  AND (customer_id IS NULL OR customer_id=?)""",
             (customer_id, customer_id, customer_id),
         )
+        latest = conn.execute(
+            """SELECT public_id FROM consultation_submissions
+               WHERE customer_id=? ORDER BY updated_at DESC,id DESC LIMIT 1""",
+            (customer_id,),
+        ).fetchone()
         conn.commit()
 
+    # Rotate the session after verification to prevent session fixation.
+    session.clear()
     session["customer_id"] = customer_id
     session["customer_email"] = email
     session["customer_csrf_token"] = secrets.token_urlsafe(32)
+    if latest:
+        session["consultation_public_id"] = latest["public_id"]
     return redirect(_safe_next(token_row["next_path"]))
 
 
@@ -232,10 +264,17 @@ def customer_portal():
                FROM payments p WHERE p.customer_id=? ORDER BY p.id DESC LIMIT 50""",
             (customer_id,),
         ).fetchall()
+        messages = conn.execute(
+            """SELECT m.created_at,m.role,m.content,c.business_name
+               FROM consultation_messages m
+               JOIN consultation_submissions c ON c.public_id=m.consultation_public_id
+               WHERE c.customer_id=? ORDER BY m.id DESC LIMIT 100""",
+            (customer_id,),
+        ).fetchall()
     return render_template(
         "customer_portal.html", email=customer["email"],
         consultations=consultations, requests=requests, payments=payments,
-        csrf_token=_csrf_token(),
+        messages=messages, csrf_token=_csrf_token(),
     )
 
 
