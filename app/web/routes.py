@@ -17,6 +17,7 @@ from app.consultation import (
 )
 from app.revenue_engine import LeadProfile, RevenueEngine
 from app.services import get_service
+from app.web.recommendation_email import email_recommendation
 
 
 web_bp = Blueprint(
@@ -351,7 +352,13 @@ def consultation():
             elif not get_service(service_key) or len(requirements) < 8 or not budget:
                 error = "Please choose a service and enter your requirements and available budget."
             else:
+                service = get_service(service_key)
+                description = (
+                    f"{service.name} for {data['business_name']}\n"
+                    f"Available budget: {budget}\n\n{requirements}"
+                )
                 data.update({
+                    "request_description": description if len(description) <= 3000 else requirements,
                     "service_key": service_key,
                     "requirements": requirements,
                     "budget": budget,
@@ -361,6 +368,7 @@ def consultation():
                     "stage": ConsultationStage.BUDGET_DISCLOSED.value,
                 })
                 _save_session_data(data)
+                email_recommendation(data["submission_public_id"], session.get("customer_id"))
                 return redirect(url_for("client_requests.client_request", consultation=data["submission_public_id"]))
 
         elif action == "answer":

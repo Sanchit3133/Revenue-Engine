@@ -4,7 +4,9 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import hashlib
 import secrets
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
+
+from app.web.recommendation_email import email_recommendation
 
 from flask import Blueprint, abort, redirect, render_template, request, session, url_for
 
@@ -237,7 +239,12 @@ def customer_verify():
     session["customer_csrf_token"] = secrets.token_urlsafe(32)
     if latest:
         session["consultation_public_id"] = latest["public_id"]
-    return redirect(_safe_next(token_row["next_path"]))
+    destination = _safe_next(token_row["next_path"])
+    parsed = urlsplit(destination)
+    if parsed.path == "/client/request":
+        public_id = parse_qs(parsed.query).get("consultation", [None])[0]
+        email_recommendation(public_id, customer_id)
+    return redirect(destination)
 
 
 @customer_bp.get("/customer")

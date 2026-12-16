@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -104,6 +107,42 @@ class TestOwnerQuotePaymentLink(unittest.TestCase):
         self.assertEqual(request_row["status"], "AWAITING_PAYMENT")
         self.assertEqual(request_row["scope_confirmed"], 1)
         self.assertEqual(request_row["approval_note"], "Written scope accepted by customer")
+
+    def test_agreement_to_signed_capture_and_single_approved_delivery(self):
+        self.test_owner_confirmation_creates_server_order_and_emails_link()
+        approval = dict(action="approve_and_send", csrf_token="test-csrf",
+                        scope_confirmed="yes", payment_reference="pay_verified_01",
+                        confirm_approval="yes", approval_note="Written scope accepted by customer")
+        body = json.dumps({"id": "evt_verified_01", "event": "payment.captured",
+                           "payload": {"payment": {"entity": {
+                               "id": approval["payment_reference"], "order_id": "order_owner_quote_001",
+                               "status": "captured", "captured": True, "amount": 49000,
+                               "currency": "INR", "email": "buyer@example.com", "notes": {},
+                           }}}}).encode()
+        signature = hmac.new(b"test-hook", body, hashlib.sha256).hexdigest()
+        with patch("app.web.webhooks.settings", SimpleNamespace(razorpay_webhook_secret="test-hook")), patch(
+            "app.web.admin.deliver_approved_file", return_value={"success": True, "message_id": "delivery-1"}
+        ) as deliver:
+            self.client.post("/owner/requests/1", data=approval)
+            deliver.assert_not_called()
+            for sig, code in [("invalid", 401), (signature, 200), (signature, 200)]:
+                response = self.client.post("/webhooks/razorpay", data=body, content_type="application/json",
+                                            headers={"X-Razorpay-Signature": sig})
+                self.assertEqual(response.status_code, code, response.data)
+            with database.connect() as conn:
+                self.assertEqual(conn.execute("SELECT status FROM client_requests").fetchone()[0], "PAID")
+            self.client.post("/owner/requests/1", data=dict(approval, confirm_approval="no"))
+            deliver.assert_not_called()
+            for _ in range(2):
+                self.client.post("/owner/requests/1", data=approval)
+            deliver.assert_called_once()
+            self.assertEqual(deliver.call_args.kwargs["to_email"], "buyer@example.com")
+            self.assertEqual(deliver.call_args.kwargs["content"], "<h1>Private draft</h1>")
+        with database.connect() as conn:
+            row = conn.execute("SELECT * FROM client_requests").fetchone()
+            self.assertEqual(row["status"], "DELIVERED")
+            self.assertEqual(row["delivery_message_id"], "delivery-1")
+            self.assertTrue(row["approved_at"] and row["delivered_at"])
 
     def test_owner_must_explicitly_confirm_scope_and_amount(self):
         with patch("app.web.admin.create_razorpay_order") as create_order, patch("app.web.admin.send_brevo_email") as send_email:
