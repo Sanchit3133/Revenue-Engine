@@ -27,6 +27,12 @@ web_bp = Blueprint(
 )
 
 
+@web_bp.get("/<any(privacy,terms,refund,cancellation,delivery,contact):page>")
+def policy(page):
+    """Public information only. No sign-in, database or provider access."""
+    return render_template("policy.html", page=page)
+
+
 def _get_session_data():
     return get_current_consultation()
 

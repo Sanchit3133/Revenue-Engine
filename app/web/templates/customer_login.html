@@ -8,4 +8,4 @@
 {% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}
 {% if sent %}<div class="notice">If this address can receive Revenue Engine email, a sign-in link has been sent. Check your inbox and spam folder. The link expires in 20 minutes and can be used once.</div>
 {% else %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_path }}"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"><button class="button" type="submit">Email me a sign-in link</button></form>{% endif %}
-</article></main></body></html>
+{% from "_policy_links.html" import links %}{{ links() }}</article></main></body></html>

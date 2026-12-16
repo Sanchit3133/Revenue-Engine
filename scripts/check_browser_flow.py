@@ -91,6 +91,22 @@ def check(browser, origin, inbox, orders):
         assert url.startswith(origin + path)
         return local + url[len(origin):]
 
+    policies = ("privacy", "terms", "refund", "cancellation", "delivery", "contact")
+    for width in (360, 1280):
+        public = page(width)
+        public.goto(local + "/")
+        for slug in policies:
+            policy_link = public.locator(f'nav[aria-label="Policies and support"] a[href="/{slug}"]')
+            expect(policy_link).to_be_visible()
+            policy_link.click()
+            expect(public.locator("main h1")).to_be_visible()
+            expect(public.locator("a[aria-current=page]")).to_have_attribute("href", "/" + slug)
+            assert public.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        expect(public.locator('a[href="mailto:sanchit.techradiance@gmail.com"]')).to_be_visible()
+        public.close()
+    assert not inbox and not orders
+    print("Public policies and support passed on mobile and desktop")
+
     tab = page(390)
     tab.goto(local + "/consultation")
     for name, value in dict(business_name="Example Academy", contact_email=BUYER,
@@ -168,6 +184,7 @@ def check(browser, origin, inbox, orders):
           }
         };"""))
     tab.goto(payment)
+    expect(tab.locator('nav[aria-label="Policies and support"] a[href="/refund"]')).to_be_visible()
     tab.click("#pay-button")
     expect(tab.locator("#status")).to_contain_text("Final confirmation is pending")
     owner.reload()
