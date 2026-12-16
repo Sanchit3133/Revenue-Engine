@@ -31,26 +31,32 @@ def suggest(data, history):
     needs = []
     budget = ""
     previous = ""
-    for item in history:
+    guided = [{"role": "user", "content": answer} for answer in data.get("answers", [])
+              if isinstance(answer, str)]
+    for item in guided + history:
         message = item["content"].strip()
         if item["role"] == "assistant":
             previous = message
             continue
+        if message.endswith("?") and not re.match(r"(?i)^(can|could|would) you (build|make|create|design|automate)", message):
+            continue
         match = BUDGET.search(message)
         if match:
             budget = match[1].strip()
-            message = message[:match.start()] + " " + message[match.end():]
+            before = re.sub(r"(?i)\b(?:(?:and|with)\s+)?(?:my|our|the|a|updated|i)\s*$", "", message[:match.start()])
+            message = before.rstrip(" ,.") + " " + message[match.end():].lstrip(" ,.")
         elif re.fullmatch(AMOUNT + r"[.!]?", message, re.I) and (
             "budget" in previous.lower() or re.search(CURRENCY, message, re.I)
         ):
             budget = message.rstrip(".!")
             continue
         message = re.sub(r"(?i)(?:\b(?:and|my|our)\s*)+$", "", message.strip(" .,;!"))
-        if len(message) >= 8 and not message.endswith("?") and message not in needs:
+        if (len(message) >= 8 and message not in needs
+                and not re.fullmatch(r"(?i)(thank you|thanks|looks good|please proceed|go ahead)[.! ]*", message)):
             needs.append(message)
     context = data.get("biggest_problem") or ""
-    key = next((key for line in [*reversed(needs), context]
-                for pattern, key in RULES if re.search(pattern, line, re.I)), None)
+    key, reason = next(((key, line) for line in [*reversed(needs), context]
+                        for pattern, key in RULES if re.search(pattern, line, re.I)), (None, ""))
     service = get_service(key) if key else None
     return {
         "requirements": "\n".join(needs or [context])[:3000],
@@ -58,7 +64,7 @@ def suggest(data, history):
         "service_key": key,
         "recommendation": (
             f"For {data.get('business_name') or 'your business'}, consider "
-            f"{service.name} to address this need: {(needs or [context])[-1][:180]}"
+            f"{service.name} to address this need: {reason[:180]}"
             if service else "Choose the service that fits your needs or describe your goal in chat."
         ),
         "exchanges": sum(item["role"] == "user" for item in history),

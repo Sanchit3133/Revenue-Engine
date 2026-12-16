@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import time
 import unittest
@@ -110,14 +111,26 @@ class TestConsultationAssistantRoutes(unittest.TestCase):
             path = "/client/request?consultation=" + public_id
             self.assertEqual(response.location, path)
             mail.assert_not_called()
-            with database.connect() as conn:
-                conn.execute("INSERT INTO customers(email) VALUES(?)", ("owner@example.com",))
-                conn.commit()
+            login = self.client.get(path, follow_redirects=True)
+            self.assertEqual(login.status_code, 200)
             with self.client.session_transaction() as sess:
-                sess["customer_id"] = 1
-                sess["customer_email"] = "owner@example.com"
-            for _ in range(2):
-                self.client.post("/consultation", data=form)
+                csrf = sess["customer_csrf_token"]
+            with patch("app.web.customer.settings", config), patch(
+                "app.web.customer.send_brevo_email", return_value={"success": True}
+            ) as signin:
+                self.client.post("/customer/login", data={
+                    "csrf_token": csrf, "email": "owner@example.com", "next": path,
+                })
+            verification = re.search(r"verify\?token=([\w-]+)", signin.call_args.kwargs["body"])[1]
+            self.client.get("/customer/verify", query_string={"token": verification})
+            mail.assert_not_called()
+            verified = self.client.post("/customer/verify", data={"token": verification, "csrf_token": csrf})
+            self.assertEqual(verified.location, path)
+            mail.assert_called_once()
+            self.client.get("/consultation")
+            with self.client.session_transaction() as sess:
+                form["consultation_csrf_token"] = sess["consultation_csrf_token"]
+            self.client.post("/consultation", data=form)
             mail.assert_called_once()
             self.assertEqual(mail.call_args.kwargs["to_email"], "owner@example.com")
             self.assertIn(config.public_app_url + path, mail.call_args.kwargs["body"])

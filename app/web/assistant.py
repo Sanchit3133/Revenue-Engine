@@ -84,8 +84,8 @@ def consultation_assistant():
         context = dict(data)
         if draft["requirements"] and draft["requirements"] != data.get("biggest_problem"):
             context.update(problem_identified=True, requirements_collected=True)
-        if draft["budget"]:
-            context.update(budget_disclosed=True, budget=draft["budget"])
+        # A suggested amount is not confirmed disclosure for pricing or proposals.
+        # Keep the persisted disclosure gate intact for the model.
         reply, using_ai = build_consultation_reply(message, context, history[-8:])
     with connect() as conn:
         conn.execute(

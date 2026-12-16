@@ -38,3 +38,19 @@ jobs:
         run: python -m compileall -q app scripts tests
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+
+      - name: Check repeatable upgrades on a disposable PostgreSQL database
+        env:
+          DATABASE_URL: postgresql://postgres:ci_only@127.0.0.1:55432/engine_ci
+          ENVIRONMENT: development
+        run: |
+          set -eu
+          docker run -d --name engine-ci-postgres -p 127.0.0.1:55432:5432 \
+            -e POSTGRES_PASSWORD=ci_only -e POSTGRES_DB=engine_ci postgres:16-alpine
+          trap 'docker stop engine-ci-postgres' EXIT
+          for i in {1..30}; do
+            docker exec engine-ci-postgres pg_isready -h 127.0.0.1 -U postgres && break
+            sleep 1
+          done
+          python -c "from app.database import init_db; init_db()"
+          python -m unittest discover -s tests -p test_postgresql_backend.py -v

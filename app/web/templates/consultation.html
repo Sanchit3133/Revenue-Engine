@@ -860,7 +860,7 @@
                                 collected.
                             </p>
                             <p class="small">To request a generated draft or submit a revision/help request, use the private request queue. A file will not be delivered until the owner reviews and approves it.</p>
-                            <a class="button" href="/client/request">Submit a request for review →</a>
+                            <a class="button" href="{{ url_for('client_requests.client_request', consultation=data.submission_public_id) }}">Submit a request for review →</a>
 
                         </div>
 
@@ -921,7 +921,7 @@
                         const response = await fetch('/api/assistant/history', {credentials: 'same-origin'});
                         if (!response.ok) return;
                         const payload = await response.json();
-                        if (exchanges >= 0) return;
+                        if (exchanges >= 0 || send.disabled) return;
                         showDraft(payload.draft);
                         (payload.messages || []).forEach(message => appendMessage(message.role, message.content));
                     } catch (_error) { /* The consultation form remains available if history cannot load. */ }
