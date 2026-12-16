@@ -63,11 +63,24 @@ def consultation_assistant():
             (public_id, message),
         )
         conn.commit()
-    reply, using_ai = build_consultation_reply(message, data, history)
+    with connect() as conn:
+        turns = conn.execute(
+            "SELECT COUNT(*) AS total FROM consultation_messages WHERE consultation_public_id=? AND role='user'",
+            (public_id,),
+        ).fetchone()["total"]
+    if turns >= 10:
+        reply, using_ai = (
+            "Thank you. Please confirm your service, requirements and budget in the form above to continue to your request. Our team can clarify any remaining details during review.",
+            False,
+        )
+    else:
+        reply, using_ai = build_consultation_reply(message, {**data, "guided_turn": turns}, history)
+        if turns >= 7:
+            reply += "\n\nYou can now confirm your requirements and budget in the form above and continue to your request."
     with connect() as conn:
         conn.execute(
             "INSERT INTO consultation_messages(consultation_public_id, role, content) VALUES (?, 'assistant', ?)",
             (public_id, reply),
         )
         conn.commit()
-    return jsonify({"reply": reply, "using_ai": using_ai}), 200
+    return jsonify({"reply": reply, "using_ai": using_ai, "guided_turn": turns, "ready_to_confirm": turns >= 7, "chat_complete": turns >= 10}), 200
