@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hmac
 
-from flask import Blueprint, abort, current_app, jsonify, render_template, request
+from flask import Blueprint, abort, current_app, jsonify, make_response, render_template, request
 
 from app.config import settings
 from app.database import connect
@@ -69,15 +69,19 @@ def payment_page(token: str):
     key_id = getattr(settings, "razorpay_key_id", None)
     if not key_id:
         return render_template("payment_unavailable.html"), 503
-    return render_template(
+    response = make_response(render_template(
         "payment_checkout.html",
+        customer_email=str(row["email"]).strip().lower(),
         payment_token=token,
         key_id=key_id,
         order_id=row["provider_order_id"],
         amount=int(row["amount"]),
         currency=str(row["currency"]).upper(),
         business_name=row["business_name"],
-    ), 200
+    ))
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @payment_checkout_bp.post("/pay/<token>/verify")

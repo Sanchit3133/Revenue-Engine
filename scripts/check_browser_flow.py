@@ -162,6 +162,7 @@ def check(browser, origin, inbox, orders):
           constructor(options) { this.o = options; }
           open() {
             if(this.o.amount !== 49000 || this.o.currency !== 'INR') throw Error('quote');
+            if(this.o.prefill.email !== 'buyer@example.test' || !this.o.readonly.email) throw Error('payer');
             this.o.handler({razorpay_order_id:this.o.order_id, razorpay_payment_id:'pay_browser',
                             razorpay_signature:'""" + signature + """'});
           }
