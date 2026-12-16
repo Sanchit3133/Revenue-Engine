@@ -44,6 +44,26 @@ class TestOvertureSource(unittest.TestCase):
         self.assertEqual([city.name for city in cities], ["Nagpur"])
         self.assertEqual(cities[0].country_code, "IN")
 
+    def test_geojson_feature_id_and_paired_overture_provenance(self):
+        props = {"names": {"primary": "Example Coaching Institute"},
+                 "websites": ["https://example.in/"], "confidence": 0.91}
+        def normalize(*labels):
+            sources = [{"dataset": name} for name in labels]
+            return normalize_feature({"type": "Feature", "id": "abc",
+                                      "properties": dict(props, sources=sources)})
+
+        record = normalize("Overture", "meta")
+        self.assertEqual(record["place_id"], "overture:abc")
+        self.assertEqual(record["source_licenses"], [
+            ("Overture", "CDLA-Permissive-2.0"), ("meta", "CDLA-Permissive-2.0")])
+        self.assertEqual(normalize("AllThePlaces", "Overture")["source_licenses"][-1],
+                         ("Overture", "CC0-1.0"))
+        for sources in [("Overture",), ("Foursquare", "Overture"), ("unknown", "Overture"),
+                        ("meta", "Overture", "AllThePlaces")]:
+            self.assertIsNone(normalize(*sources))
+        props["id"] = "conflicting"
+        self.assertIsNone(normalize("meta", "Overture"))
+
     def test_rejects_non_https_or_low_confidence_features(self):
         base = {
             "id": "place-1",

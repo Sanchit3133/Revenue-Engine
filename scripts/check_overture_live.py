@@ -5,19 +5,8 @@ from scripts.overture_discovery import normalize_feature, _weighted_segment_orde
 
 def main():
     city = City("Indore", "IN", 22.7196, 75.8577, 0)
-    try:
-        features = download_city_places(city)
-    except RuntimeError as exc:
-        cause = exc.__cause__
-        if getattr(cause, "stderr", None):
-            print(cause.stderr[-1200:])
-        raise
+    features = download_city_places(city)
     print(f"Indore, India: {len(features)} live Overture places")
-    from collections import Counter
-    props = [f.get("properties", {}) for f in features]
-    print("Top-level IDs", sum(bool(f.get("id")) for f in features))
-    print("Field shapes", Counter((k, type(v).__name__) for p in props for k, v in p.items() if v))
-    print("Source labels", Counter(s.get("dataset") for p in props for s in (p.get("sources") or []) if isinstance(s, dict)))
     segments = _weighted_segment_order()
     eligible = matches = 0
     for feature in features:
