@@ -81,7 +81,7 @@ def consultation_assistant():
         reply = f"{prompt} {draft['recommendation']} Check your requirements and budget above."
         using_ai = False
     else:
-        context = dict(data)
+        context = dict(data, draft_budget=draft['budget'])
         if draft["requirements"] and draft["requirements"] != data.get("biggest_problem"):
             context.update(problem_identified=True, requirements_collected=True)
         # A suggested amount is not confirmed disclosure for pricing or proposals.

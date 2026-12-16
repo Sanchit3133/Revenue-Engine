@@ -142,7 +142,11 @@ def client_request():
                 content = None
                 source = None
                 diagnostic = None
-                if request_type == "delivery" and consultation.get("submission_public_id"):
+                if request_type == "delivery" and consultation.get("request_description"):
+                    # The final edit supersedes earlier chat. Keep the budget and
+                    # discarded conversation out of generated customer content.
+                    details["requirements"] = message
+                elif request_type == "delivery" and consultation.get("submission_public_id"):
                     with connect() as conn:
                         chat_rows = conn.execute(
                             "SELECT role,content FROM consultation_messages WHERE consultation_public_id=? ORDER BY id DESC LIMIT 12",
@@ -204,7 +208,7 @@ def client_request():
                 dashboard_url = (getattr(settings, "public_app_url", None) or "").rstrip("/") + "/owner" if getattr(settings, "public_app_url", None) else "(set PUBLIC_APP_URL in deployment secrets to include a direct dashboard link)"
                 notice = notify_owner(
                     f"Revenue Engine request: {request_type} [{public_id}]",
-                    f"A customer request needs owner review.\n\nReference: {public_id}\nBusiness: {business_name}\nEmail: {email}\nType: {request_type}\n\nMessage:\n{message}\n\nDraft generated: {'yes' if content else 'no'}\nDraft source: {source or 'not generated'}\nDiagnostic: {diagnostic or 'none'}\n\nOwner dashboard: {dashboard_url}\nNo customer file has been sent.",
+                    f"A customer request needs owner review.\n\nReference: {public_id}\nBusiness: {business_name}\nEmail: {email}\nType: {request_type}\nConsultation budget: {consultation.get('budget') or 'See consultation'}\n\nMessage:\n{message}\n\nDraft generated: {'yes' if content else 'no'}\nDraft source: {source or 'not generated'}\nDiagnostic: {diagnostic or 'none'}\n\nOwner dashboard: {dashboard_url}\nNo customer file has been sent.",
                 )
                 with connect() as conn:
                     conn.execute(

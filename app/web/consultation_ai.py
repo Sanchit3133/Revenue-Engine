@@ -100,6 +100,12 @@ def fallback_reply(
             "website or system to handle first, and what would a successful result look like?"
         )
 
+    if data.get("draft_budget") and not data.get("budget_disclosed"):
+        return (
+            "I've added a possible budget to the editable form above. Please check the "
+            "currency, timing and requirements, then save to continue to your request."
+        )
+
     if not data.get("budget_disclosed"):
         return (
             "To keep the next step appropriate, what budget have you allocated to "

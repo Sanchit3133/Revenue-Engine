@@ -137,6 +137,41 @@ class TestConsultationAssistantRoutes(unittest.TestCase):
             page = self.client.get(path)
             self.assertIn(b"Payment Page for Example Coaching", page.data)
             self.assertIn(b"Collect fees for our evening courses", page.data)
+            with self.client.session_transaction() as sess:
+                csrf = sess["public_csrf_token"]
+            edit = "Collect fees for weekend courses only."
+            with patch("app.web.client_requests.generate_landing_page_draft",
+                       return_value=("draft.html", "<p>Draft</p>", "template_fallback", None)) as generate, patch(
+                "app.web.client_requests.notify_owner", return_value={"success": True}
+            ) as notify:
+                submitted = self.client.post("/client/request", data={
+                    "csrf_token": csrf, "business_name": "Example Coaching",
+                    "email": "owner@example.com", "message": edit,
+                    "request_type": "delivery", "contact_consent": "yes",
+                })
+            self.assertIn(b"Request received", submitted.data)
+            self.assertEqual(generate.call_args.args[0]["requirements"], edit)
+            self.assertNotIn("INR 5000", str(generate.call_args.args[0]))
+            self.assertIn("INR 5000", notify.call_args.args[1])
+            mail.assert_called_once()
+
+    def test_suggestions_keep_customer_currency_and_exclude_assistant_amounts(self):
+        from app.web.intake import suggest
+        for message, amount in [
+            ("Budget is INR 1,25,000", "INR 1,25,000"),
+            ("I can spend £400 per month", "£400 per month"),
+            ("Our budget is between $500 and $800", "between $500 and $800"),
+            ("We have 250 students", ""),
+            ("Is the budget $500?", ""),
+        ]:
+            with self.subTest(message=message):
+                draft = suggest({"answers": ["We need automated follow-up reminders"]}, [
+                    {"role": "assistant", "content": "Budget is €900"},
+                    {"role": "user", "content": message},
+                ])
+                self.assertEqual(draft["budget"], amount)
+                self.assertEqual(draft["service_key"], "FOLLOW_UP_SYSTEM")
+                self.assertEqual(draft["exchanges"], 1)
 
     def test_chat_rejects_request_without_consent(self):
         response = self.client.post("/api/assistant", json={
