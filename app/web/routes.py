@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, session
+from flask import Blueprint, render_template, request, session, redirect, url_for
 from datetime import datetime, timezone
 from email.utils import parseaddr
 import json
@@ -16,6 +16,7 @@ from app.consultation import (
     educational_explanation,
 )
 from app.revenue_engine import LeadProfile, RevenueEngine
+from app.services import get_service
 
 
 web_bp = Blueprint(
@@ -341,6 +342,27 @@ def consultation():
         # ---------------------------------------------------------
         # Consultation answer
         # ---------------------------------------------------------
+        elif action == "complete_intake":
+            requirements = request.form.get("requirements", "").strip()[:3000]
+            budget = request.form.get("budget", "").strip()[:300]
+            service_key = request.form.get("service_key", "").strip().upper()
+            if not data.get("contact_consent") or not data.get("submission_public_id"):
+                error = "Please provide your business details and contact consent first."
+            elif not get_service(service_key) or len(requirements) < 8 or not budget:
+                error = "Please choose a service and enter your requirements and available budget."
+            else:
+                data.update({
+                    "service_key": service_key,
+                    "requirements": requirements,
+                    "budget": budget,
+                    "implementation_interest": True,
+                    "requirements_collected": True,
+                    "budget_disclosed": True,
+                    "stage": ConsultationStage.BUDGET_DISCLOSED.value,
+                })
+                _save_session_data(data)
+                return redirect(url_for("client_requests.client_request", consultation=data["submission_public_id"]))
+
         elif action == "answer":
             answer = request.form.get(
                 "answer",
@@ -533,6 +555,10 @@ def _get_next_question(data):
     consultation question bank.
     """
 
+    if data.get("requirements_collected") and data.get("budget_disclosed"):
+        return None
+    if int(data.get("question_index", 0)) >= 3:
+        return None
     service_key = data.get("service_key")
 
     questions = consultation_questions(
