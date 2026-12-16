@@ -58,3 +58,16 @@ jobs:
       - name: Check one live Overture bounding box without persistence
         if: github.event.pull_request.number == 36 && github.head_ref == 'feat/consultation-recommendations-36'
         run: python -m scripts.check_overture_live
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install app and browser driver
+        run: python -m pip install -r requirements.txt 'playwright>=1.48,<2'
+      - name: Exercise mobile and desktop flows with local provider doubles
+        run: python -m scripts.check_browser_flow

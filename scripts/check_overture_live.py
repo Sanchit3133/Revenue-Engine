@@ -13,6 +13,11 @@ def main():
             print(cause.stderr[-1200:])
         raise
     print(f"Indore, India: {len(features)} live Overture places")
+    from collections import Counter
+    props = [f.get("properties", {}) for f in features]
+    print("Top-level IDs", sum(bool(f.get("id")) for f in features))
+    print("Field shapes", Counter((k, type(v).__name__) for p in props for k, v in p.items() if v))
+    print("Source labels", Counter(s.get("dataset") for p in props for s in (p.get("sources") or []) if isinstance(s, dict)))
     segments = _weighted_segment_order()
     eligible = matches = 0
     for feature in features:
