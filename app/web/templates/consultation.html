@@ -872,7 +872,7 @@
         {% if data.contact_consent and data.submission_public_id %}
             <section class="assistant-box" aria-labelledby="assistant-title">
                 <h2 id="assistant-title">Ask the Revenue Engine assistant</h2>
-                <p class="assistant-help">Optional: ask a few questions here, then use the requirements form above to continue.</p>
+                <p class="assistant-help">Optional guided consultation: around seven exchanges, followed by a suggested request description. You can continue directly using the form above at any time.</p>
                 <div id="assistantLog" class="assistant-log" aria-live="polite" aria-label="Consultation messages"></div>
                 <form id="assistantForm" class="assistant-form">
                     <input id="assistantInput" type="text" maxlength="1200" required autocomplete="off" placeholder="Describe a question or explain your process…" aria-label="Your message">
@@ -921,7 +921,8 @@
                         const payload = await response.json();
                         if (!response.ok) throw new Error(payload.message || 'Please use the requirements form above to continue.');
                         appendMessage('assistant', payload.reply);
-                        status.textContent = 'Ready to proceed? Confirm your requirements and budget above.';
+                        status.textContent = payload.ready_to_confirm ? 'Your next step: confirm your requirements and budget above.' : 'Consultation exchange ' + (payload.guided_turn || 1) + ' of 7 (typical).';
+                        if (payload.chat_complete) { input.disabled = true; form.hidden = true; }
                     } catch (error) {
                         status.textContent = error.message || 'Message not sent. Please try again.';
                     } finally {
