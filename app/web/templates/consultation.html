@@ -461,6 +461,27 @@
                 </div>
             {% endif %}
 
+            {% if data.contact_consent and data.submission_public_id %}
+            <section class="gate" id="complete-intake">
+                <h2>Ready to submit your requirements?</h2>
+                <p>Chat is optional. Confirm the essentials below and continue directly to your request. Our team will review the scope and budget before confirming work.</p>
+                <form method="POST">
+                    <input type="hidden" name="consultation_csrf_token" value="{{ consultation_csrf_token }}">
+                    <input type="hidden" name="action" value="complete_intake">
+                    <div class="field"><label for="service_key">Service</label>
+                    <select id="service_key" name="service_key" required style="width:100%;padding:12px">
+                    <option value="">Choose a service</option>
+                    {% for key in ['LANDING_PAGE','BUSINESS_WEBSITE','PAYMENT_PAGE','LEAD_CAPTURE','AUTO_RESPONSE','FOLLOW_UP_SYSTEM','BUSINESS_AUTOMATION','CUSTOM_AUTOMATION','CUSTOM_OUTREACH_SYSTEM'] %}
+                    <option value="{{ key }}" {% if data.service_key == key %}selected{% endif %}>{{ key|replace('_',' ')|title }}</option>
+                    {% endfor %}
+                    </select></div>
+                    <div class="field"><label for="quick_requirements">Requirements (you can leave design choices to our team)</label><textarea id="quick_requirements" name="requirements" required minlength="8" maxlength="3000">{{ data.get('requirements') or data.get('biggest_problem') or '' }}</textarea></div>
+                    <div class="field"><label for="quick_budget">Your available budget</label><input id="quick_budget" name="budget" required maxlength="300" value="{{ data.get('budget','') }}"></div>
+                    <button class="button" type="submit">Save and continue to request →</button>
+                </form>
+            </section>
+            {% endif %}
+
             {% if question %}
 
                 <div class="progress">
@@ -851,7 +872,7 @@
         {% if data.contact_consent and data.submission_public_id %}
             <section class="assistant-box" aria-labelledby="assistant-title">
                 <h2 id="assistant-title">Ask the Revenue Engine assistant</h2>
-                <p class="assistant-help">Continue the business conversation here. The assistant helps clarify requirements; it cannot quote a price before your budget is known, approve payment, or deliver files.</p>
+                <p class="assistant-help">Optional: ask a few questions here, then use the requirements form above to continue.</p>
                 <div id="assistantLog" class="assistant-log" aria-live="polite" aria-label="Consultation messages"></div>
                 <form id="assistantForm" class="assistant-form">
                     <input id="assistantInput" type="text" maxlength="1200" required autocomplete="off" placeholder="Describe a question or explain your process…" aria-label="Your message">
@@ -898,9 +919,9 @@
                             body: JSON.stringify({message, csrf_token: csrf})
                         });
                         const payload = await response.json();
-                        if (!response.ok) throw new Error(payload.error || 'The assistant could not respond.');
+                        if (!response.ok) throw new Error(payload.message || 'Please use the requirements form above to continue.');
                         appendMessage('assistant', payload.reply);
-                        status.textContent = payload.using_ai ? 'AI-assisted response. Please verify important details.' : 'Backup guidance used; AI service was unavailable.';
+                        status.textContent = 'Ready to proceed? Confirm your requirements and budget above.';
                     } catch (error) {
                         status.textContent = error.message || 'Message not sent. Please try again.';
                     } finally {
