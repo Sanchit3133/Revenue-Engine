@@ -54,3 +54,7 @@ jobs:
           done
           python -c "from app.database import init_db; init_db()"
           python -m unittest discover -s tests -p test_postgresql_backend.py -v
+
+      - name: Check one live Overture bounding box without persistence
+        if: github.event.pull_request.number == 36 && github.head_ref == 'feat/consultation-recommendations-36'
+        run: python -m scripts.check_overture_live
