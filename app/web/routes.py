@@ -17,6 +17,7 @@ from app.consultation import (
 )
 from app.revenue_engine import LeadProfile, RevenueEngine
 from app.services import get_service
+from app.web.recommendation_email import email_recommendation
 
 
 web_bp = Blueprint(
@@ -32,6 +33,17 @@ def _get_session_data():
 
 def _save_session_data(data):
     save_consultation(data)
+
+
+def _save_intake(data):
+    service = get_service(data.get("service_key"))
+    requirements = data.get("requirements")
+    if service and requirements and data.get("budget") and data.get("contact_consent"):
+        description = f"{service.name} for {data['business_name']}\n\n{requirements}"
+        data["request_description"] = description if len(description) <= 3000 else requirements
+    _save_session_data(data)
+    if data.get("request_description"):
+        email_recommendation(data.get("submission_public_id"), session.get("customer_id"))
 
 
 def _valid_contact_email(value):
@@ -360,7 +372,7 @@ def consultation():
                     "budget_disclosed": True,
                     "stage": ConsultationStage.BUDGET_DISCLOSED.value,
                 })
-                _save_session_data(data)
+                _save_intake(data)
                 return redirect(url_for("client_requests.client_request", consultation=data["submission_public_id"]))
 
         elif action == "answer":
@@ -465,6 +477,7 @@ def consultation():
 
             else:
                 data["requirements_collected"] = True
+                data.pop("request_description", None)
                 data["requirements"] = requirements
                 data["stage"] = (
                     ConsultationStage.REQUIREMENTS.value
@@ -491,7 +504,7 @@ def consultation():
                     ConsultationStage.BUDGET_DISCLOSED.value
                 )
 
-                _save_session_data(data)
+                _save_intake(data)
 
         # ---------------------------------------------------------
         # Written agreement

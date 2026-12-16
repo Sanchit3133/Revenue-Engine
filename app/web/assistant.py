@@ -7,7 +7,7 @@ from typing import Any
 
 from flask import Blueprint, jsonify, request, session
 
-from app.config import settings
+from app.web.intake import LIMIT, REVIEW_AT, suggest
 from app.database import connect
 from app.web.session_state import get_current_consultation
 from app.web.consultation_ai import build_consultation_reply
@@ -22,10 +22,11 @@ def consultation_assistant_history():
         return jsonify({"messages": []}), 200
     with connect() as conn:
         rows = conn.execute(
-            "SELECT role, content, created_at FROM consultation_messages WHERE consultation_public_id=? ORDER BY id DESC LIMIT 12",
+            "SELECT role, content, created_at FROM consultation_messages WHERE consultation_public_id=? ORDER BY id DESC LIMIT 20",
             (data["submission_public_id"],),
         ).fetchall()
-    return jsonify({"messages": [{"role": row["role"], "content": row["content"], "created_at": row["created_at"]} for row in reversed(rows)]}), 200
+    messages = [dict(row) for row in reversed(rows)]
+    return jsonify(messages=messages, draft=suggest(data, messages)), 200
 
 
 @assistant_bp.post("/api/assistant")
@@ -53,8 +54,18 @@ def consultation_assistant():
     session["assistant_request_timestamps"] = recent[-20:]
     public_id = data["submission_public_id"]
     with connect() as conn:
+        # Serialize reservations on this consultation in SQLite and PostgreSQL.
+        # Release the lock before any external provider call.
+        conn.execute("UPDATE consultation_submissions SET stage=stage WHERE public_id=?", (public_id,))
+        count = conn.execute(
+            "SELECT COUNT(*) FROM consultation_messages WHERE consultation_public_id=? AND role='user'",
+            (public_id,),
+        ).fetchone()[0]
+        if count >= LIMIT:
+            return jsonify(error="consultation_limit",
+                           message="Chat is complete. Review the editable request above."), 429
         history_rows = conn.execute(
-            "SELECT role, content FROM consultation_messages WHERE consultation_public_id=? ORDER BY id DESC LIMIT 8",
+            "SELECT role, content FROM consultation_messages WHERE consultation_public_id=? ORDER BY id DESC LIMIT 20",
             (public_id,),
         ).fetchall()
         history = [{"role": row["role"], "content": row["content"]} for row in reversed(history_rows)]
@@ -63,11 +74,26 @@ def consultation_assistant():
             (public_id, message),
         )
         conn.commit()
-    reply, using_ai = build_consultation_reply(message, data, history)
+    draft = suggest(data, history + [{"role": "user", "content": message}])
+    if count + 1 in (REVIEW_AT, LIMIT):
+        prompt = ("Chat is complete." if count + 1 == LIMIT else
+                  "You can review your request now or add three more messages.")
+        reply = f"{prompt} {draft['recommendation']} Check your requirements and budget above."
+        using_ai = False
+    else:
+        context = dict(data, draft_budget=draft['budget'])
+        if draft["requirements"] and draft["requirements"] != data.get("biggest_problem"):
+            context.update(problem_identified=True, requirements_collected=True)
+        # A suggested amount is not confirmed disclosure for pricing or proposals.
+        # Keep the persisted disclosure gate intact for the model.
+        reply, using_ai = build_consultation_reply(message, context, history[-8:])
     with connect() as conn:
         conn.execute(
             "INSERT INTO consultation_messages(consultation_public_id, role, content) VALUES (?, 'assistant', ?)",
             (public_id, reply),
         )
         conn.commit()
-    return jsonify({"reply": reply, "using_ai": using_ai}), 200
+    result = {"reply": reply, "using_ai": using_ai}
+    if payload.get("include_draft"):
+        result["draft"] = draft
+    return jsonify(result), 200

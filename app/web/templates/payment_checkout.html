@@ -25,7 +25,8 @@
     name: "Revenue Engine",
     description: "Approved project quote",
     order_id: {{ order_id|tojson }},
-    prefill: {},
+    prefill: {email: {{ customer_email|tojson }}},
+    readonly: {email: true},
     theme: {color:"#101828"},
     handler: async function(response){
       button.disabled=true;

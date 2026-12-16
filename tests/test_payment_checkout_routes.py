@@ -78,6 +78,14 @@ class TestPaymentCheckoutRoutes(unittest.TestCase):
         self.assertIn(b"rzp_test_key", response.data)
         self.assertNotIn(self.key_secret.encode(), response.data)
 
+    def test_order_email_is_bound_to_quote_and_not_cached(self):
+        response = self.client.get("/pay/" + self.token + "?email=other@example.com")
+        self.assertIn(b'prefill: {email: "buyer@example.com"}', response.data)
+        self.assertIn(b"readonly: {email: true}", response.data)
+        self.assertNotIn(b"other@example.com", response.data)
+        self.assertTrue(response.cache_control.no_store)
+        self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
+
     def test_unknown_token_does_not_open_checkout(self):
         response = self.client.get("/pay/not-a-real-token")
         self.assertEqual(response.status_code, 404)

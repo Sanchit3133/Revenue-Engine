@@ -132,7 +132,11 @@ def normalize_feature(feature: dict) -> dict | None:
     props = feature.get("properties", feature)
     if not isinstance(props, dict):
         return None
-    place_id = str(props.get("id") or "").strip()
+    # GeoJSON exports use Feature.id. Older exports put it under properties.
+    outer_id = str(feature.get("id") or "").strip()
+    place_id = str(props.get("id") or "").strip() or outer_id
+    if outer_id and place_id != outer_id:
+        return None
     name = _first_text(props.get("names")) or str(props.get("name") or "").strip()
     website_values = _text_list(props.get("websites"))
     # Some records list an unusable HTTP or malformed site before the real HTTPS site.
@@ -205,6 +209,18 @@ def normalize_feature(feature: dict) -> dict | None:
     }
     accepted_licenses = {"cdla-permissive-2.0", "cc0-1.0"}
 
+    # Overture's paired attribution follows the original dataset's licence.
+    # https://docs.overturemaps.org/guides/places/
+    # Never infer a blanket licence for Overture alone or conflicting sources.
+    paired = set()
+    for source in raw_sources:
+        if isinstance(source, dict):
+            label = str(source.get("dataset") or source.get("provider") or "").strip().casefold()
+            if label != "overture":
+                paired.add(source_license_map.get(label))
+    if len(paired) == 1 and None not in paired:
+        source_license_map["overture"] = next(iter(paired))
+
     for source in raw_sources:
         if not isinstance(source, dict):
             return None
@@ -216,6 +232,8 @@ def normalize_feature(feature: dict) -> dict | None:
             # Deliberately exclude until Apache NOTICE inclusion is supported.
             return None
         mapped_license = source_license_map.get(normalized_source)
+        if normalized_source == "overture" and not mapped_license:
+            return None
         supplied_license = str(source.get("license") or "").strip()
         license_name = supplied_license or mapped_license or ""
         if not license_name:
