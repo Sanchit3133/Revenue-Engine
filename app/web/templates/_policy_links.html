@@ -1,0 +1,22 @@
+{% set support_email = "sanchit.techradiance@gmail.com" %}
+{% set pages = {
+    "privacy": "Privacy Policy",
+    "terms": "Terms and Conditions",
+    "refund": "Refund Policy",
+    "cancellation": "Cancellation Policy",
+    "delivery": "Shipping Policy and Digital Delivery",
+    "contact": "Contact Us"
+} %}
+
+{% macro links(current=none) %}
+<nav aria-label="Policies and support" style="display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;margin:16px auto 0;max-width:1080px;font:500 14px/1.5 system-ui;text-align:left">
+  {% for slug, title in pages.items() %}
+  <a href="{{ url_for('web.policy', page=slug) }}" {% if current == slug %}aria-current="page"{% endif %}
+     style="display:inline-block;padding:8px 0;color:#174b9c;text-decoration:underline;text-underline-offset:3px">{{ title }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro email() -%}
+<a href="mailto:{{ support_email }}" style="overflow-wrap:anywhere">{{ support_email }}</a>
+{%- endmacro %}

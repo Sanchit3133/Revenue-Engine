@@ -1,0 +1,97 @@
+{% from "_policy_links.html" import pages, links, email %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ pages[page] }} | Revenue Engine</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; font:16px/1.65 system-ui,sans-serif; color:#344054; background:#f8fafc }
+    .wrap { width:min(100% - 32px,800px); margin:auto }
+    header { background:white; border-bottom:1px solid #e4e7ec }
+    header .wrap { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:18px 0 }
+    a { color:#174b9c; text-underline-offset:3px }
+    a:focus-visible { outline:3px solid #155eef; outline-offset:3px }
+    .brand { color:#101828; text-decoration:none; font-size:18px; font-weight:850; letter-spacing:-.04em }
+    article { margin:32px 0 20px; padding:clamp(20px,5vw,48px); background:white; border:1px solid #e4e7ec; border-radius:18px }
+    .label { color:#067647; font-size:13px; font-weight:750; letter-spacing:.08em; text-transform:uppercase }
+    h1,h2 { color:#101828; line-height:1.2; letter-spacing:-.035em }
+    h1 { font-size:clamp(30px,5vw,44px); margin:10px 0 20px }
+    h2 { font-size:21px; margin:28px 0 8px }
+    p { margin:0 0 14px }
+    li { margin-bottom:8px }
+    .help { background:#eff6ff; padding:18px; margin:26px 0 0; border-radius:12px }
+    footer { padding-bottom:40px }
+    [aria-current=page] { font-weight:800 }
+  </style>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="brand" href="/">Revenue Engine</a>
+  <a href="/#services">Explore services</a>
+</div></header>
+<main class="wrap">
+  <article>
+    <div class="label">Revenue Engine · Digital services</div>
+    <h1>{{ pages[page] }}</h1>
+    {% if page == "privacy" %}
+    <p>This policy explains how Revenue Engine handles information when you visit our website, ask for a consultation or commission work.</p>
+    <h2>What we collect and why</h2>
+    <ul>
+      <li>We use session cookies to keep your place, protect forms and manage sign-in. Hosting logs may include your IP address, browser and request details.</li>
+      <li>With your contact consent, we save your contact and business details, answers, chat messages, requirements and budget to prepare recommendations and respond to your request.</li>
+      <li>We use your email to verify account access and send project messages. We keep request history, quotes, payment references, delivery records and support correspondence to manage the work and resolve issues.</li>
+    </ul>
+    <h2>Who processes your information</h2>
+    <p>Our team uses Heroku for hosting and database storage and Brevo for email. Consultation messages and project information may be sent to AI providers to suggest answers or draft content. Please leave out passwords, payment credentials and confidential third-party data.</p>
+    <p>Razorpay processes checkout information, including the email and order details needed to match a payment. We receive payment status and transaction details. Our checkout does not collect or store your card number or CVV.</p>
+    <h2>Retention and your choices</h2>
+    <p>We keep records for project delivery, support, accounting, security and dispute resolution. Retention depends on the purpose and legal obligations. Providers may process data outside your country.</p>
+    <p>To request access, correction or deletion, withdraw consent or opt out of further outreach, email us from the address associated with your request. We may need to verify your identity or retain certain records where required by law.</p>
+    {% elif page == "terms" %}
+    <p>Revenue Engine provides custom digital services including websites, payment pages, enquiry handling and business automation. These terms describe how our service works alongside your written agreement and applicable law.</p>
+    <h2>From consultation to agreement</h2>
+    <p>Review the suggested service, requirements and budget before submitting a request. A recommendation or a submitted budget does not commit you to a purchase. The written agreement sets out the work, price, timing and included revisions.</p>
+    <h2>Quotes and payment</h2>
+    <p>We quote each project individually. Check the scope and amount before using a payment link. Razorpay checkout displays the amount in Indian rupees (INR). If it differs from your quote, contact us before paying.</p>
+    <h2>Your materials and project changes</h2>
+    <p>Provide accurate instructions and only share material you have permission to use. Confirm any changes to scope, price or timing in writing. Refer to your agreement for usage rights and project-specific obligations.</p>
+    <h2>Review and delivery</h2>
+    <p>Delivery requires confirmed scope, verified payment and owner approval. See our <a href="/delivery">digital delivery process</a>, <a href="/cancellation">cancellation policy</a> and <a href="/refund">refund policy</a>. Your applicable legal rights remain in place.</p>
+    {% elif page == "refund" %}
+    <p>Refund eligibility and the amount of any refund depend on your written agreement and applicable rights. These are custom digital services with no physical item to return.</p>
+    <h2>How to request a refund</h2>
+    <p>Email {{ email() }} with the subject “Refund request”. Include your project reference, payment reference, date, amount and the reason for your request. For example, tell us if you see a duplicate charge, a missing delivery or a difference from the agreed scope.</p>
+    <h2>How we review a request</h2>
+    <p>We check the transaction, agreed deliverables, work completed and delivery history. We communicate the outcome by email. If a refund is due, we confirm the amount, method and expected timing. Bank or payment provider processing can affect when the credit appears.</p>
+    <p>If payment appears incomplete after a debit, contact us before trying again. Never send card details, a PIN or a one-time code.</p>
+    {% elif page == "cancellation" %}
+    <p>You can leave a consultation without placing an order. If you have already submitted a request or agreed to a project, contact us as soon as you want to cancel.</p>
+    <h2>How to cancel</h2>
+    <p>Email {{ email() }} with the subject “Cancellation request”. Use your project email and include the request reference, which work you want to cancel and whether you have paid. Closing the browser or payment page does not cancel an existing agreement.</p>
+    <h2>What happens next</h2>
+    <p>We review the stage of the work and your written agreement, then confirm the cancellation status and any outstanding obligations by email. Applicable rights remain in effect. If you have paid, see the <a href="/refund">refund policy</a> for how we assess a refund.</p>
+    {% elif page == "delivery" %}
+    <p>We provide digital services only. We email approved project files to the address on your request. We do not ship physical goods, so no courier or tracking number is involved.</p>
+    <h2>When to expect delivery</h2>
+    <p>Check your written agreement for the delivery schedule. Before release, the owner checks the agreed scope, payment confirmation and deliverable. A payment receipt alone does not mean your files have been sent.</p>
+    <h2>Missing files or changes</h2>
+    <p>Check your spam folder and <a href="/customer">account history</a>. For a missing attachment or a revision, open a <a href="/client/request">client request</a> with the previous request reference and describe the issue. Included revisions follow your agreement.</p>
+    {% elif page == "contact" %}
+    <p>Contact Revenue Engine in India for project questions, payment issues, cancellations, refunds or privacy requests.</p>
+    <p class="help"><strong>Customer support</strong><br>{{ email() }}</p>
+    <h2>For existing projects</h2>
+    <p>Write from your project email and include the request reference if available. For payment questions, include the transaction reference, date and amount. Never send a password, sign-in link, card number, CVV, PIN or one-time code.</p>
+    <p>You can also <a href="/customer">view your account</a> or <a href="/client/request">report a delivery issue or request a revision</a>.</p>
+    <h2>For new enquiries</h2>
+    <p><a href="/consultation">Start a consultation</a> to describe your needs and available budget, or email us directly.</p>
+    {% endif %}
+    {% if page not in ("contact", "refund", "cancellation") %}
+    <p class="help">Questions about this policy? Email {{ email() }}.</p>
+    {% endif %}
+  </article>
+</main>
+<footer class="wrap">{{ links(page) }}</footer>
+</body>
+</html>

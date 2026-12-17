@@ -9,9 +9,10 @@
 <p class="muted">This payment was prepared for <strong>{{ business_name }}</strong> after a project request and owner-approved quote.</p>
 <div class="amount">₹{{ '%.2f'|format(amount / 100) }}</div>
 <p class="muted">Reference: <strong>{{ order_id }}</strong></p>
+<p class="muted">Review the <a href="/terms">terms</a>, <a href="/refund">refund policy</a> and <a href="/cancellation">cancellation policy</a> before paying.</p>
 <button id="pay-button" class="button" type="button">Continue to secure payment</button>
 <div id="status" role="status" aria-live="polite"></div>
-<footer>Payments are processed by Razorpay. Revenue Engine does not collect or store card numbers or CVVs. A payment is considered confirmed only after server-side verification of the payment event.</footer>
+<footer>Payments are processed by Razorpay. Revenue Engine does not collect or store card numbers or CVVs. A payment is considered confirmed only after server-side verification of the payment event.{% from "_policy_links.html" import links %}{{ links() }}</footer>
 </article></main>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script>
