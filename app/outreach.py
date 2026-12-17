@@ -240,26 +240,55 @@ def _lead_row(conn: Any, lead_id: int) -> Any | None:
     ).fetchone()
 
 
-def _build_first_contact_message(lead: Any, consultation_url: str | None = None) -> Message:
-    email = normalize_email(lead["email"])
-    business_name = (lead["business_name"] or "your institute").strip()
+def _review_context(lead: Any) -> tuple[str, str, str]:
+    """Use the supplied name to choose a conditional example, never a claim."""
+    raw = lead["business_name"] or ""
+    name = " ".join(raw.split())
+    if (not raw.isprintable() or not 2 <= len(name) <= 100
+            or any(c in name for c in "<>@/:[]") or "." in name.rstrip(".")
+            or not validate_message(Message(normalize_email(lead["email"]), "Review", name))[0]):
+        name = "your business"
+    words = set(name.casefold().split())
+    examples = (
+        ({"salon", "spa", "studio", "barber", "clinic", "dental", "fitness"},
+         "an appointment", "Would a weekday or a weekend suit you better?"),
+        ({"tours", "travels", "travel", "hotel", "resort", "stays"},
+         "a trip", "Are your dates fixed, or would you like a second option?"),
+        ({"school", "academy", "institute", "tuition", "coaching", "training"},
+         "a course", "Would it help to see a sample lesson or the next start dates?"),
+        ({"shop", "store", "boutique", "furniture", "supplies", "wholesale"},
+         "a product", "Would you like the dimensions or a photo of it in use?"),
+        ({"construction", "repairs", "plumbing", "electrical", "interiors", "builders"},
+         "an estimate", "Would a breakdown of labour and materials help?"),
+        ({"consulting", "software", "agency", "digital", "design", "solutions"},
+         "a project", "Would it help to see what the first week would involve?"),
+    )
+    for keywords, topic, example in examples:
+        if words & keywords:
+            return name, topic, example
+    return name, "pricing", "Would it help to see what’s included or how long it takes?"
 
+
+_SIGNATURE = (
+    "\n\nBest,\nSanchit\nRevenue Engine\n\n"
+    "Reply STOP or stop outreach in your Revenue Engine account."
+)
+
+
+def _build_first_contact_message(lead: Any, consultation_url: str | None = None) -> Message:
+    name, topic, example = _review_context(lead)
+    link = (f"\n\nIf you prefer, share the process privately here:\n{consultation_url}"
+            if consultation_url else "")
     return Message(
-        email=email,
-        subject="Quick question about your enquiries",
+        email=normalize_email(lead["email"]),
+        subject=f"A follow-up idea for {name}" if len(name) <= 40 else "Your enquiry review",
         body=(
-            f"Hi,\n\n"
-            f"You requested an enquiry follow-up review for {business_name} "
-            f"from Revenue Engine.\n\n"
-            f"When someone makes an enquiry but does not respond after "
-            f"the first conversation, how do you currently track and "
-            f"follow up with them?\n\n"
-            f"If you already have it handled, no problem.\n\n"
-            + (f"If it is easier, you can also share your current process here:\n{consultation_url}\n\n" if consultation_url else "")
-            + f"Best,\n"
-            f"Sanchit\n\n"
-            f"If you would rather not receive messages from me, just "
-            f"reply STOP or stop outreach in your Revenue Engine account."
+            f"Hi,\n\nYou requested an enquiry follow-up review for {name} from Revenue Engine.\n\n"
+            f"If someone asks about {topic} and goes quiet, try offering a small choice "
+            f"instead of asking if they’ve seen your message.\n\n“{example}”\n\n"
+            "Where do conversations usually slow down for you? A few words are enough. "
+            "Please leave out customer details."
+            + link + _SIGNATURE
         ),
     )
 
@@ -268,41 +297,30 @@ def _build_follow_up_message(
     lead: Any,
     attempt_number: int,
 ) -> Message | None:
-    business_name = (lead["business_name"] or "your institute").strip()
-    email = normalize_email(lead["email"])
-
+    if attempt_number not in (2, 3):
+        return None
+    name, _, _ = _review_context(lead)
     if attempt_number == 2:
-        return Message(
-            email=email,
-            subject="Following up on my question",
-            body=(
-                f"Hi,\n\n"
-                f"Just following up on my earlier question about how "
-                f"{business_name} handles enquiries that do not respond "
-                f"after the first conversation.\n\n"
-                f"If this is already handled, no problem.\n\n"
-                f"Best,\n"
-                f"Sanchit\n\n"
-                f"Reply STOP if you would rather not hear from me."
-            ),
+        subject = "A quick check for unanswered enquiries"
+        body = (
+            f"Hi,\n\nHere’s a simple check for the review you requested for {name}.\n\n"
+            "Look at the last three unanswered enquiries. For each one, could a colleague "
+            "tell who should reply next and when? If either is unclear, try adding just "
+            "those two notes to your calendar.\n\n"
+            "Which is harder right now, finding time to reply or knowing what to say? "
+            "A short reply is enough. Please leave out customer details."
         )
-
-    if attempt_number == 3:
-        return Message(
-            email=email,
-            subject="One last follow-up",
-            body=(
-                f"Hi,\n\n"
-                f"One last follow-up on my earlier question about your "
-                f"enquiry follow-up process.\n\n"
-                f"If it is not relevant, no problem at all.\n\n"
-                f"Best,\n"
-                f"Sanchit\n\n"
-                f"Reply STOP if you would rather not hear from me."
-            ),
+    else:
+        subject = "Closing your enquiry review"
+        body = (
+            f"Hi,\n\nI’ll close the loop on the review you requested for {name}. "
+            "This is my last reminder.\n\n"
+            "One habit worth keeping is to end each conversation with a next step "
+            "you’ve both agreed on, even if it’s simply to leave things there.\n\n"
+            "If you’d still like help, reply with the step you want to improve. "
+            "Please leave out customer details. Otherwise, no action is needed."
         )
-
-    return None
+    return Message(email=normalize_email(lead["email"]), subject=subject, body=body + _SIGNATURE)
 
 
 def _eligibility(
