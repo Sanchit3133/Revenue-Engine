@@ -64,7 +64,7 @@ class TestAutomatedCycleMarketGate(unittest.TestCase):
         conn = FakeConnection("IN_REVIEW")
 
         with (
-            patch.dict(os.environ, {"REVENUE_ENGINE_AUTOMATION_ENABLED": "true"}),
+            patch.dict(os.environ, {"REVENUE_ENGINE_AUTOMATION_ENABLED": "true", "OUTREACH_REPLY_VERIFIED": "true"}),
             patch.object(worker, "settings", configured_settings()),
             patch.object(worker, "connect", return_value=conn),
             patch.object(worker, "discover_and_persist") as discovery,
@@ -98,7 +98,7 @@ class TestAutomatedCycleMarketGate(unittest.TestCase):
         }
 
         with (
-            patch.dict(os.environ, {"REVENUE_ENGINE_AUTOMATION_ENABLED": "true"}),
+            patch.dict(os.environ, {"REVENUE_ENGINE_AUTOMATION_ENABLED": "true", "OUTREACH_REPLY_VERIFIED": "true"}),
             patch.object(worker, "settings", configured_settings()),
             patch.object(worker, "connect", return_value=conn),
             patch.object(worker, "discover_and_persist", return_value=discovery_result) as discovery,

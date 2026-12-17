@@ -183,7 +183,7 @@ def _prepare_and_send_first_contacts(
              AND NOT EXISTS (SELECT 1 FROM outreach o WHERE o.lead_id = l.id)
            ORDER BY l.score DESC, l.id ASC
            LIMIT ?""",
-        (SOURCE, NOTICE, min(remaining, 25)),,
+        (SOURCE, NOTICE, min(remaining, 25)),
     ).fetchall()
     accepted = failed = prepared = 0
     stopped = False
@@ -244,6 +244,8 @@ def run_cycle(*, country: str = "India", max_new: int = 5, live: bool = False) -
         enabled = os.getenv("REVENUE_ENGINE_AUTOMATION_ENABLED", "").strip().lower() == "true"
         if not enabled:
             raise RuntimeError("Live automation is disabled. Enable REVENUE_ENGINE_AUTOMATION_ENABLED only after acceptance checks.")
+        if os.getenv("OUTREACH_REPLY_VERIFIED") != "true":
+            raise RuntimeError("Live automation requires verified reply handling.")
         if not _provider_ready():
             raise RuntimeError("The configured delivery provider credentials or sender are missing.")
         if settings.database_backend == "sqlite":

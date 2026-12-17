@@ -262,6 +262,9 @@ class TestCampaignSender(unittest.TestCase):
                VALUES(?,?,?,?,1,?)""",
             (third_lead, "third@example.test", "Quick question", "How do you handle enquiries?", PREPARED_STATUS),
         ).lastrowid
+        self.conn.execute("""UPDATE leads SET email_marketing_consent=1,
+            email_marketing_consent_at=CURRENT_TIMESTAMP,email_marketing_consent_source=?,
+            email_marketing_consent_evidence=?""", (SOURCE, NOTICE))
         self.conn.commit()
 
         sender = Mock(

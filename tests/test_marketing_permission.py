@@ -3,14 +3,13 @@ import unittest
 from datetime import datetime, timezone, timedelta
 from unittest.mock import patch, Mock
 
-from flask import Flask
+from app.web import create_app
 
 from app import outreach_dispatch as dispatch
 from app.campaign_sender import send_prepared
 from app.database import SCHEMA
 from app.marketing import change_preference, permitted, preference
 from app.outreach import prepare_first_contact
-from app.web.customer import customer_bp
 from app.webhook_processing import process_brevo_event
 
 
@@ -25,9 +24,7 @@ class PermissionTests(unittest.TestCase):
         db.execute("INSERT INTO customers(email) VALUES (?)", (self.email,))
         db.commit()
         self.db = db
-        app = Flask(__name__)
-        app.secret_key = "test-only"
-        app.register_blueprint(customer_bp)
+        app = create_app({"TESTING": True, "SECRET_KEY": "test-only"})
         self.client = app.test_client()
         p = patch("app.web.customer.connect", return_value=db)
         p.start()
