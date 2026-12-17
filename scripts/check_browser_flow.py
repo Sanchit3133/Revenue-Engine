@@ -95,6 +95,15 @@ def check(browser, origin, inbox, orders):
     for width in (360, 1280):
         public = page(width)
         public.goto(local + "/")
+        public.click('a[href="/enquiry-check"]')
+        public.select_option("#channel", index=4)
+        public.select_option("#owner", index=1)
+        public.select_option("#next", index=1)
+        public.click("#review button")
+        expect(public.locator("#answer")).to_contain_text("Assign each new enquiry")
+        assert public.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not inbox
+        public.goto(local + "/")
         for slug in policies:
             policy_link = public.locator(f'nav[aria-label="Policies and support"] a[href="/{slug}"]')
             expect(policy_link).to_be_visible()
