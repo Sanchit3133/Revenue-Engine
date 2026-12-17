@@ -139,6 +139,10 @@ def dispatch(token):
     run, token_id = identity
     with connect() as conn:
         now = datetime.now(timezone.utc)
+        if os.getenv("REPLY_SYNC_TOKEN"):
+            from app.reply_sync import fresh, campaign_address
+            if not campaign_address(settings.brevo_reply_to) or not fresh(conn, now):
+                return {"status": "reply_sync_required"}, 503
         country = next_country(conn, now)
         if not country:
             return {"status": "idle"}, 200
