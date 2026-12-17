@@ -6,6 +6,8 @@ import hashlib
 import secrets
 from urllib.parse import parse_qs, urlsplit
 
+from app.countries import COUNTRIES
+from app.marketing import NOTICE, change_preference, preference
 from app.web.recommendation_email import email_recommendation
 
 from flask import Blueprint, abort, redirect, render_template, request, session, url_for
@@ -254,6 +256,7 @@ def customer_portal():
         return redirect(url_for("customer.customer_login", next="/customer"))
     customer_id = int(customer["id"])
     with connect() as conn:
+        marketing = preference(conn, customer["email"])
         consultations = conn.execute(
             """SELECT public_id,business_name,stage,created_at,updated_at
                FROM consultation_submissions WHERE customer_id=?
@@ -279,10 +282,30 @@ def customer_portal():
             (customer_id,),
         ).fetchall()
     return render_template(
-        "customer_portal.html", email=customer["email"],
+        "customer_portal.html", email=customer["email"], marketing=marketing, notice=NOTICE, countries=COUNTRIES,
         consultations=consultations, requests=requests, payments=payments,
         messages=messages, csrf_token=_csrf_token(),
     )
+
+
+@customer_bp.post("/customer/outreach")
+def customer_outreach():
+    customer = _customer_required()
+    if customer is None:
+        abort(401)
+    if not _csrf_valid(request.form.get("csrf_token", "")):
+        abort(400)
+    action = request.form.get("action")
+    if action == "subscribe" and request.form.get("permission") != "yes":
+        abort(400, description="Please select the optional email permission first.")
+    try:
+        with connect() as conn:
+            change_preference(conn, customer["email"], action, request.form.get("business", "").strip(),
+                              request.form.get("country", ""))
+            conn.commit()
+    except ValueError as exc:
+        abort(400, description=str(exc))
+    return redirect("/customer#outreach", code=303)
 
 
 @customer_bp.post("/customer/logout")

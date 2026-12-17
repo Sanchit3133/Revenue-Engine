@@ -1,6 +1,29 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your account | Revenue Engine</title><style>
 *{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#101828;font:15px/1.55 system-ui,sans-serif}.wrap{width:min(1000px,calc(100% - 32px));margin:36px auto}.head,.card{background:#fff;border:1px solid #e4e7ec;border-radius:16px;padding:22px;margin-bottom:18px}.head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.muted{color:#667085}h1{margin:0}h2{margin-top:0}.button{border:1px solid #d0d5dd;border-radius:9px;padding:9px 13px;background:#fff;color:#101828;font-weight:700;cursor:pointer}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #eaecf0;vertical-align:top}th{font-size:13px;color:#475467}.empty{color:#667085;padding:12px 0;display:block}@media(max-width:620px){.tablewrap{overflow-x:auto}table{min-width:520px}}
+#outreach select,#outreach input[name=business]{display:block;max-width:100%;width:28rem;font:inherit;border:1px solid #98a2b3;border-radius:8px;padding:9px;background:white;margin-top:6px}#outreach button{margin:5px 6px 5px 0}#outreach button[value=subscribe]{background:#155eef;color:white}#outreach input[type=checkbox]{width:18px;height:18px;vertical-align:middle}#outreach label{cursor:pointer}#outreach{overflow-wrap:anywhere}
 </style></head><body><main class="wrap"><header class="head"><div><h1>Your Revenue Engine account</h1><div class="muted">{{ email }}</div></div><form method="post" action="/customer/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">Sign out</button></form></header>
+<section class="card" id="outreach">
+<h2>Enquiry follow-up review</h2>
+<p class="muted">Optional emails in English. Availability depends on local review. Your projects, account and payment messages are independent of this choice. <a href="/privacy">Privacy policy</a></p>
+{% if marketing == "stopped" %}<p>Outreach emails are stopped for this address.</p>
+{% else %}
+<form method="post" action="/customer/outreach">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{% if marketing == "active" %}
+<p>You requested an email review and up to two reminders.</p>
+{% else %}
+<p><label>Country or territory <select required name="country">
+<option value="">Select your business location</option>
+{% for country in countries %}<option>{{ country }}</option>{% endfor %}
+</select></label></p>
+<p><label>Business name <input name="business" minlength="2" maxlength="100" required></label></p>
+<p><label><input type="checkbox" name="permission" value="yes" required> {{ notice }}</label></p>
+<button class="button" name="action" value="subscribe">Request email review</button>
+{% endif %}
+<button class="button" name="action" value="withdraw" formnovalidate>Stop outreach emails</button>
+</form>
+{% endif %}
+</section>
 <section class="card"><h2>Consultations</h2>{% if consultations %}<div class="tablewrap"><table><thead><tr><th>Business</th><th>Stage</th><th>Last updated</th><th>Reference</th><th>Next step</th></tr></thead><tbody>{% for item in consultations %}<tr><td>{{ item.business_name }}</td><td>{{ item.stage }}</td><td>{{ item.updated_at }}</td><td>{{ item.public_id }}</td><td><a href="/client/request?consultation={{ item.public_id }}">Start a request</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<span class="empty">No consultations are linked to this account yet.</span>{% endif %}</section>
 <section class="card"><h2>Requests</h2>{% if requests %}<div class="tablewrap"><table><thead><tr><th>Business</th><th>Type</th><th>Status</th><th>Last updated</th><th>Reference</th></tr></thead><tbody>{% for item in requests %}<tr><td>{{ item.business_name }}</td><td>{{ item.request_type }}</td><td>{{ item.status }}</td><td>{{ item.updated_at }}</td><td>{{ item.public_id }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<span class="empty">No requests are linked to this account yet.</span>{% endif %}</section>
 <section class="card"><h2>Payments</h2>{% if payments %}<div class="tablewrap"><table><thead><tr><th>Amount</th><th>Currency</th><th>Status</th><th>Date</th><th>Request</th></tr></thead><tbody>{% for item in payments %}<tr><td>{{ ("₹%.2f"|format(item.amount / 100)) if item.amount is not none and item.currency == "INR" else (item.amount if item.amount is not none else "—") }}</td><td>{{ item.currency or "—" }}</td><td>{{ item.status or "—" }}</td><td>{{ item.created_at }}</td><td>{{ item.client_request_public_id or "—" }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<span class="empty">No payments are linked to this account yet.</span>{% endif %}</section>

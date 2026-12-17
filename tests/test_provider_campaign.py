@@ -2,6 +2,7 @@ import sqlite3
 import unittest
 from unittest.mock import Mock
 from app.database import SCHEMA
+from app.marketing import SOURCE, NOTICE
 from app.models import LeadState
 from app.brevo_client import BrevoResult
 from app.campaign_sender import send_prepared, send_prepared_batch
@@ -14,6 +15,13 @@ class TestProviderCampaign(unittest.TestCase):
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.executescript(SCHEMA)
         self.conn.execute("INSERT INTO leads(place_id,business_name,email,state) VALUES(?,?,?,?)", ("provider-place", "Test Coaching", "contact@coachinginstitute.in", LeadState.QUALIFIED.value))
+        self.conn.execute("""UPDATE leads SET email_marketing_consent=1,
+            email_marketing_consent_at=CURRENT_TIMESTAMP,email_marketing_consent_source=?,
+            email_marketing_consent_evidence=(? || email)""", (SOURCE, NOTICE + " India "))
+        self.conn.execute("""INSERT INTO market_validations(country,status,payment_checked,
+            language_checked,reachability_checked,competition_checked,demand_checked,
+            compliance_checked,unit_economics_checked,evidence_notes,validated_at)
+            VALUES ('India','VALIDATED',1,1,1,1,1,1,1,'Isolated test fixture for validated market',CURRENT_TIMESTAMP)""")
         self.conn.commit()
         self.lead_id = self.conn.execute("SELECT id FROM leads").fetchone()[0]
 

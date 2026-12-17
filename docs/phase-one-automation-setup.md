@@ -1,4 +1,17 @@
-# Phase 1 automation deployment runbook
+# Production outreach activation
+
+The current Heroku deployment uses the app's server-side queue. The earlier Replit and direct-database setup below is historical. Never put the Heroku database owner URI into GitHub. The [Essential plan](https://devcenter.heroku.com/articles/heroku-postgres-credentials) cannot create a restricted second credential.
+
+1. Verify the consultation, customer login, optional email permission and withdrawal flow. A public listing is research only. Never convert public addresses to subscribers. See the [market pilot](market-pilot.md).
+2. Review the country evidence and seven checks with the owner for each market separately. Confirm actual payment acceptance, language fit, local rules, demand, price and margin. All country labels start unapproved.
+3. Check the production Brevo delivery event by provider message ID. Confirm replies, duplicates, complaints, bounces, unsubscribe and STOP cancellation with controlled leads in isolation. The delivery webhook alone cannot receive replies. Keep OUTREACH_REPLY_VERIFIED unset until the actual reply route is proven.
+4. Require passing tests, the non-sending GitHub identity check on main, and a controlled integration run before activation. The [workflow identity](https://docs.github.com/en/actions/reference/security/oidc) grants access to one bounded operation. The production app determines every recipient. No provider or database secret belongs in this workflow.
+5. Once verified, set OUTREACH_REPLY_VERIFIED and REVENUE_ENGINE_AUTOMATION_ENABLED to true on Heroku. Enable the GitHub Actions variable REVENUE_ENGINE_AUTOMATION_ENABLED last. To stop, disable the app switch and repository variable. A message already accepted by the provider cannot be recalled.
+6. Daily schedule is 03:30 UTC, 09:00 India. Start with five messages per run. Over the last 30 days, ten distinct delivered recipients and two matched interested inbound replies qualify for seven. Thirty and six qualify for ten. A matched complaint, hard bounce or unsubscribe returns the cap to five. Lower app limits win. The automated daily ceiling is ten. Review any pending or failed dispatch and reconcile provider status before resuming. Never replay an uncertain send.
+
+## Historical Replit deployment notes
+
+The following procedures do not activate the current GitHub workflow.
 
 ## Current status
 

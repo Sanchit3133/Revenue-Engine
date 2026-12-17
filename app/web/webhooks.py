@@ -31,6 +31,13 @@ def _brevo_received_token() -> str | None:
     return None
 
 
+@webhooks_bp.post("/internal/outreach")
+def trigger_outreach():
+    from app.outreach_dispatch import dispatch
+    auth = request.headers.get("Authorization", "")
+    return dispatch(auth.removeprefix("Bearer ") if auth.startswith("Bearer ") else "")
+
+
 @webhooks_bp.get("/healthz")
 def healthz():
     """Readiness check confirms the configured database can be opened."""

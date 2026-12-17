@@ -64,7 +64,7 @@ class TestAutomatedCycleMarketGate(unittest.TestCase):
         conn = FakeConnection("IN_REVIEW")
 
         with (
-            patch.dict(os.environ, {"REVENUE_ENGINE_AUTOMATION_ENABLED": "true"}),
+            patch.dict(os.environ, {"REVENUE_ENGINE_AUTOMATION_ENABLED": "true", "OUTREACH_REPLY_VERIFIED": "true"}),
             patch.object(worker, "settings", configured_settings()),
             patch.object(worker, "connect", return_value=conn),
             patch.object(worker, "discover_and_persist") as discovery,
@@ -82,7 +82,7 @@ class TestAutomatedCycleMarketGate(unittest.TestCase):
         )
         self.assertTrue(conn.committed, "The aggregate blocked-run status should be recorded.")
 
-    def test_validated_market_allows_discovery_to_run(self):
+    def test_validated_market_keeps_public_discovery_out_of_live_sends(self):
         conn = FakeConnection("VALIDATED")
         discovery_result = {
             "country": "India",
@@ -98,7 +98,7 @@ class TestAutomatedCycleMarketGate(unittest.TestCase):
         }
 
         with (
-            patch.dict(os.environ, {"REVENUE_ENGINE_AUTOMATION_ENABLED": "true"}),
+            patch.dict(os.environ, {"REVENUE_ENGINE_AUTOMATION_ENABLED": "true", "OUTREACH_REPLY_VERIFIED": "true"}),
             patch.object(worker, "settings", configured_settings()),
             patch.object(worker, "connect", return_value=conn),
             patch.object(worker, "discover_and_persist", return_value=discovery_result) as discovery,
@@ -107,9 +107,9 @@ class TestAutomatedCycleMarketGate(unittest.TestCase):
         ):
             result = worker.run_cycle(country="India", max_new=5, live=True)
 
-        discovery.assert_called_once_with(conn, country="India", max_new=5, persist=True)
+        discovery.assert_not_called()
         self.assertEqual(result["live_send_block"], "")
-        self.assertEqual(result["saved"], 1)
+        self.assertEqual(result["saved"], 0)
 
 
 if __name__ == "__main__":
