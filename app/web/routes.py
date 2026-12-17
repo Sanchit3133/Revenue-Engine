@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, session, redirect, url_for
+from flask import Response, Blueprint, render_template, request, session, redirect, url_for
 from datetime import datetime, timezone
 from email.utils import parseaddr
 import json
@@ -188,6 +188,26 @@ def _format_assessment(diagnoses):
         _format_diagnosis(diagnosis)
         for diagnosis in diagnoses
     ]
+
+
+@web_bp.get("/enquiry-check")
+def enquiry_check():
+    return render_template("enquiry_check.html")
+
+
+@web_bp.get("/robots.txt")
+def public_robots():
+    return Response("User-agent: *\nAllow: /\nSitemap: https://app.sanchit-agarwal.me/sitemap.xml\n",
+                    mimetype="text/plain")
+
+
+@web_bp.get("/sitemap.xml")
+def sitemap():
+    routes = ("", "enquiry-check", "consultation", "privacy", "terms", "refund",
+              "cancellation", "delivery", "contact")
+    entries = "".join(f"<url><loc>https://app.sanchit-agarwal.me/{p}</loc></url>" for p in routes)
+    return Response('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+                    entries + '</urlset>', mimetype="application/xml")
 
 
 @web_bp.get("/")

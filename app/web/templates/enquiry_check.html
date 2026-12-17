@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free enquiry follow-up check for small businesses | Revenue Engine</title>
+<meta name="description" content="Check how your team handles enquiries, quotes and bookings. Get a practical next step without signing in or uploading customer information.">
+<link rel="canonical" href="https://app.sanchit-agarwal.me/enquiry-check">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f8fb;color:#172642;font:16px/1.6 system-ui,sans-serif}
+main{width:min(970px,92%);margin:28px auto 60px}a{color:#1249ad;text-underline-offset:3px}header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header a:first-child{font-weight:800;color:#172642;text-decoration:none}h1{font-size:clamp(2rem,5.5vw,3.6rem);letter-spacing:-.045em;line-height:1.08;max-width:750px;margin:48px 0 16px}
+p{max-width:60ch;color:#45556e}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:30px 0}
+section,aside{padding:clamp(18px,3vw,32px);border:1px solid #d8e2ed;border-radius:18px;background:#fff;min-width:0}
+aside{background:#102949;color:#fff}aside p{color:#e0eafa}h2{font-size:1.35rem;margin:0 0 12px;line-height:1.3}
+label{display:block;font-weight:650;margin-top:16px}select{width:100%;padding:10px;border-radius:8px;border:1px solid #889ab0;background:white;font:inherit;color:inherit;margin-top:5px}
+button,.cta{background:#164ed1;color:white;border:0;border-radius:8px;padding:12px 18px;font:700 1rem system-ui;cursor:pointer;display:inline-block;margin:18px 0;text-decoration:none}
+.cta{background:#aeefda;color:#0a3031}aside a{color:#fff}small{display:block}#answer{border-top:1px solid #56708c;padding-top:20px;margin-top:20px}
+@media(max-width:740px){.grid{grid-template-columns:1fr}h1{margin-top:32px}}
+</style>
+</head>
+<body><main>
+<header><a href="/">Revenue Engine</a><a href="/consultation">Start a consultation →</a></header>
+<h1>Where do enquiries slip through?</h1>
+<p>Think of your last week of bookings, course enquiries or quote requests. Pick three answers for one practical change to try. No sign-in required. Your answers stay in this browser tab.</p>
+<div class="grid">
+<section>
+<h2>Check your process</h2>
+<form id="review">
+<label>Where do enquiries arrive?
+<select id="channel" required><option value="">Choose a channel</option>
+<option>WhatsApp or social messages</option><option>Phone or in person</option><option>Email or website</option><option>Several channels</option></select></label>
+<label>Who takes the next step?
+<select id="owner" required><option value="">Choose a handoff</option>
+<option>Whoever sees it</option><option>One assigned person</option></select></label>
+<label>What happens after a quote?
+<select id="next" required><option value="">Choose a follow-up</option>
+<option>We wait for a response</option><option>We agree on a date</option><option>We track each outcome</option></select></label>
+<button type="submit">Get my next step</button>
+</form>
+<small>Please leave out customer details.</small>
+<noscript>Enable JavaScript for the self-check or use the consultation link.</noscript>
+</section>
+<aside>
+<h2>Your next step</h2>
+<div id="answer" tabindex="-1" aria-live="polite"><p>Choose your answers to get a recommendation. You can also discuss a specific problem directly.</p></div>
+<a class="cta" href="/consultation">Discuss my process →</a>
+<p>Business owners in India and worldwide can also <a href="/customer/login?next=/customer%23outreach">request optional follow-up emails</a>. Verify your email and choose your preferences. Availability varies by market.</p>
+</aside>
+</div>
+{% from "_policy_links.html" import links %}{{ links() }}
+</main>
+<script>
+const answer = document.getElementById('answer');
+const original = answer.textContent;
+const review = document.getElementById('review');
+review.onchange = () => { answer.textContent = original; };
+review.onsubmit = event => {
+  event.preventDefault();
+  const choice = id => document.getElementById(id).selectedIndex;
+  const capture = ['', 'Flag chats awaiting a reply.', 'Log each call or visit before the next one.', 'Route web forms and emails to a monitored inbox.', 'Use one shared list for all channels.'][choice('channel')];
+  const action = choice('owner') === 1
+    ? 'Assign each new enquiry to one person with a due time. At closing, count how many still have no owner.'
+    : choice('next') === 1
+      ? 'Before ending the conversation, ask whether a follow-up would help and agree on a date. Only contact people who agree.'
+      : choice('next') === 2
+        ? 'Each morning, review agreed follow-ups. Record booked, declined or waiting. Close a request as soon as the person declines.'
+        : 'Compare the past two weeks. Count enquiries, quotes and bookings by channel. Review the largest drop with the person handling those requests.';
+  answer.textContent = capture + ' ' + action;
+  answer.focus();
+};
+</script></body></html>

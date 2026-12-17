@@ -1,8 +1,14 @@
-# Revenue Engine — Integrated Release Candidate
+# Revenue Engine
 
-This repository is a conservative workflow for turning publicly sourced business leads into a consultation-first conversation, then tracking delivery, replies, budget disclosure, proposals and captured payments.
+Business owners in India and worldwide — where do enquiries go quiet before a booking or sale? I’m inviting you to share one follow-up challenge with Revenue Engine. Please leave out customer details.
 
-**Current release status:** locally testable release candidate; not yet production-certified. Provider accounts, DNS, a public HTTPS deployment, webhook dashboard configuration and a controlled live mailbox check must still be verified in the target environment.
+[Check your follow-up process for free](https://app.sanchit-agarwal.me/enquiry-check) · [Start a consultation](https://app.sanchit-agarwal.me/consultation) · [Request optional follow-up emails](https://app.sanchit-agarwal.me/customer/login?next=/customer%23outreach)
+
+The self-check runs in your browser. Please keep personal information, enquiries and payment details out of public GitHub issues. Consultations and optional marketing permission are separate.
+
+## Project status
+
+Public intake is live. Automated outreach remains disabled until reply processing, eligible opt-ins and country evidence are verified. See the [international pilot](docs/market-pilot.md).
 
 ## Operating rules
 
