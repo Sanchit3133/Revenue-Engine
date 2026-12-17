@@ -14,12 +14,13 @@ BRANCH = "refs/heads/main"
 WORKFLOW = REPO + "/.github/workflows/automated-acquisition-cycle.yml@" + BRANCH
 
 
-def authenticate(token):
+def authenticate(token, *, verify_only=False):
     # Reject unrelated callers before fetching a signing key. Only signed
     # claims from the fixed GitHub issuer can authorize a dispatch.
     if not token or len(token) > 16384 or token.count(".") != 2:
         return None
     import jwt
+    audience = AUDIENCE + "/verification" if verify_only else AUDIENCE
     try:
         header = jwt.get_unverified_header(token)
         if header.get("alg") != "RS256" or not header.get("kid"):
@@ -27,19 +28,20 @@ def authenticate(token):
         keys = jwt.PyJWKClient(ISSUER + "/.well-known/jwks", timeout=4)
         key = keys.get_signing_key_from_jwt(token)
         claims = jwt.decode(token, key.key, algorithms=["RS256"], issuer=ISSUER,
-                            audience=AUDIENCE, options={"require": ["iat", "exp", "jti"]})
+                            audience=audience, options={"require": ["iat", "exp", "jti"]})
     except (jwt.PyJWTError, ValueError, TypeError):
         return None
-    return authorized_claims(claims)
+    return authorized_claims(claims, verify_only=verify_only)
 
 
-def authorized_claims(claims):
+def authorized_claims(claims, *, verify_only=False):
     expected = {"repository": REPO, "repository_id": "1361249936", "ref": BRANCH,
                 "workflow_ref": WORKFLOW, "sub": "repo:" + REPO + ":ref:" + BRANCH,
                 "run_attempt": "1"}
     if any(claims.get(k) != v for k, v in expected.items()):
         return None
-    if claims.get("event_name") not in ("schedule", "workflow_dispatch"):
+    events = ("push",) if verify_only else ("schedule", "workflow_dispatch")
+    if claims.get("event_name") not in events:
         return None
     if not re.fullmatch(r"[0-9]{1,24}", str(claims.get("run_id", ""))):
         return None
