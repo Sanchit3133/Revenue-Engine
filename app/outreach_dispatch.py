@@ -5,6 +5,7 @@ import re
 
 from app.config import settings
 from app.database import connect
+from app.marketing import NOTICE, SOURCE, validated
 
 ISSUER = "https://token.actions.githubusercontent.com"
 AUDIENCE = "https://app.sanchit-agarwal.me/internal/outreach"
@@ -47,6 +48,53 @@ def authorized_claims(claims):
     return str(claims["run_id"]), str(claims["jti"])
 
 
+def next_country(conn, now):
+    # Reminders due first, then oldest opted-in request across reviewed markets.
+    rows = conn.execute(
+        """SELECT l.country, MIN(CASE WHEN f.id IS NULL THEN 1 ELSE 0 END) AS priority,
+                  MIN(COALESCE(f.due_at,l.email_marketing_consent_at)) AS since
+           FROM leads l JOIN market_validations m ON m.country=l.country
+           LEFT JOIN follow_up_schedule f ON f.lead_id=l.id AND f.status='SCHEDULED' AND f.due_at<=?
+           WHERE m.status='VALIDATED' AND l.email_marketing_consent=1
+             AND l.email_marketing_consent_at IS NOT NULL AND l.email_marketing_consent_source=?
+             AND l.email_marketing_consent_evidence=(? || l.country)
+             AND NOT EXISTS (SELECT 1 FROM suppressions s WHERE lower(trim(s.email))=lower(trim(l.email)))
+             AND ((l.state='QUALIFIED' AND NOT EXISTS (SELECT 1 FROM outreach o WHERE o.lead_id=l.id))
+                  OR (l.state IN ('CONTACTED','DELIVERED') AND f.id IS NOT NULL))
+           GROUP BY l.country ORDER BY priority,since,l.country""",
+        (now.isoformat(), SOURCE, NOTICE + " ")).fetchall()
+    return next((r["country"] for r in rows if validated(conn, r["country"])), None)
+
+
+def run_limit(conn, now):
+    """Increase only on recent, matched, distinct recipients with genuine interest."""
+    from datetime import timedelta
+    cutoff = (now - timedelta(days=30)).date().isoformat()
+    risk = conn.execute(
+        """SELECT 1 FROM email_events e JOIN outreach o
+           ON e.provider_message_id=o.provider_message_id AND e.provider=o.provider
+           WHERE e.created_at>=? AND e.event_type IN
+           ('spam','complaint','hard_bounce','hard_bounced','hardbounce','invalid','blocked',
+            'invalid_email','unsubscribed','unsubscribe') LIMIT 1""", (cutoff,)).fetchone()
+    if risk:
+        return min(5, settings.campaign_limit)
+    row = conn.execute(
+        """SELECT count(DISTINCT o.lead_id),
+                  count(DISTINCT CASE WHEN r.id IS NOT NULL THEN o.lead_id END)
+           FROM outreach o JOIN leads l ON l.id=o.lead_id
+           JOIN email_events e ON e.provider_message_id=o.provider_message_id AND e.provider=o.provider
+           LEFT JOIN reply_events r ON r.lead_id=l.id AND lower(trim(r.from_email))=lower(trim(o.email))
+                AND r.source='brevo_inbound_parse' AND r.intent='INTERESTED' AND r.received_at>=o.created_at
+           WHERE o.status='SENT' AND o.provider='brevo' AND o.created_at>=?
+             AND e.event_type='delivered' AND lower(trim(e.email))=lower(trim(o.email))
+             AND l.email_marketing_consent=1 AND l.email_marketing_consent_source=?
+             AND NOT EXISTS (SELECT 1 FROM suppressions s WHERE lower(trim(s.email))=lower(trim(o.email)))""",
+        (cutoff, SOURCE)).fetchone()
+    delivered, interested = row[0], row[1]
+    limit = 10 if delivered >= 30 and interested >= 6 else 7 if delivered >= 10 and interested >= 2 else 5
+    return min(limit, settings.campaign_limit, settings.daily_limit)
+
+
 def reserve(conn, run, token_id, now):
     # All requests serialize briefly. A timeout after reservation requires
     # reconciliation, never a blind retry of a possibly accepted message.
@@ -58,8 +106,8 @@ def reserve(conn, run, token_id, now):
                  (now - datetime.fromisoformat(last["started_at"])).total_seconds() < 8):
         return False
     count = conn.execute("SELECT count(*) FROM outreach_dispatch WHERE run_id=?", (run,)).fetchone()[0]
-    if count >= min(5, settings.campaign_limit):
-        return False
+    if count >= run_limit(conn, now):
+        return None
     claim = conn.execute(
         """INSERT INTO outreach_dispatch(token_id,run_id,slot,started_at)
            VALUES (?,?,?,?) ON CONFLICT DO NOTHING""",
@@ -82,9 +130,16 @@ def dispatch(token):
     from scripts.run_automated_cycle import run_cycle
     run, token_id = identity
     with connect() as conn:
-        if not reserve(conn, run, token_id, datetime.now(timezone.utc)):
+        now = datetime.now(timezone.utc)
+        country = next_country(conn, now)
+        if not country:
+            return {"status": "idle"}, 200
+        reserved = reserve(conn, run, token_id, now)
+        if reserved is None:
+            return {"status": "idle"}, 200
+        if not reserved:
             return {"status": "blocked"}, 409
-    result = run_cycle(country="India", live=True, max_new=1)
+    result = run_cycle(country=country, live=True, max_new=1)
     failed = bool(result["failed_or_blocked"] or result["live_send_block"])
     outcome = "failed" if failed else ("accepted" if result["accepted_by_provider"] else "idle")
     with connect() as conn:

@@ -43,7 +43,11 @@ class TestCampaignSender(unittest.TestCase):
         )
         self.conn.execute("""UPDATE leads SET email_marketing_consent=1,
             email_marketing_consent_at=CURRENT_TIMESTAMP,email_marketing_consent_source=?,
-            email_marketing_consent_evidence=?""", (SOURCE, NOTICE))
+            email_marketing_consent_evidence=?""", (SOURCE, NOTICE + " India"))
+        self.conn.execute("""INSERT INTO market_validations(country,status,payment_checked,
+            language_checked,reachability_checked,competition_checked,demand_checked,
+            compliance_checked,unit_economics_checked,evidence_notes,validated_at)
+            VALUES ('India','VALIDATED',1,1,1,1,1,1,1,'Isolated test fixture for validated market',CURRENT_TIMESTAMP)""")
         self.conn.commit()
 
         self.lead_id = self.conn.execute(
@@ -264,7 +268,7 @@ class TestCampaignSender(unittest.TestCase):
         ).lastrowid
         self.conn.execute("""UPDATE leads SET email_marketing_consent=1,
             email_marketing_consent_at=CURRENT_TIMESTAMP,email_marketing_consent_source=?,
-            email_marketing_consent_evidence=?""", (SOURCE, NOTICE))
+            email_marketing_consent_evidence=?""", (SOURCE, NOTICE + " India"))
         self.conn.commit()
 
         sender = Mock(

@@ -36,7 +36,7 @@ class PermissionTests(unittest.TestCase):
             session["customer_csrf_token"] = "good"
 
     def post(self, **overrides):
-        data = dict(action="subscribe", permission="yes", business="Small firm",
+        data = dict(action="subscribe", permission="yes", business="Small firm", country="India",
                     csrf_token="good", email="someone@else.in")
         return self.client.post("/customer/outreach", data={**data, **overrides})
 
@@ -71,7 +71,7 @@ class PermissionTests(unittest.TestCase):
         sender.assert_not_called()
 
     def test_public_email_or_changed_recipient_cannot_send(self):
-        change_preference(self.db, self.email, "subscribe", "Small firm")
+        change_preference(self.db, self.email, "subscribe", "Small firm", "India")
         result = prepare_first_contact(self.db, 1, daily_limit=10, domain_cooldown=0)
         self.assertTrue(result.allowed)
         self.db.execute("UPDATE leads SET email_marketing_consent=0")
@@ -82,6 +82,47 @@ class PermissionTests(unittest.TestCase):
             self.assertFalse(blocked.success)
             self.db.execute("UPDATE leads SET email_marketing_consent=1")
         sender.assert_not_called()
+
+    def validate_market(self, country):
+        self.db.execute("""INSERT INTO market_validations(country,status,payment_checked,
+            language_checked,reachability_checked,competition_checked,demand_checked,
+            compliance_checked,unit_economics_checked,evidence_notes,validated_at)
+            VALUES (?,'VALIDATED',1,1,1,1,1,1,1,'Test only, evidence long enough for fixture',CURRENT_TIMESTAMP)""", (country,))
+
+    def test_separate_market_approval(self):
+        from app.market_strategy import get_market, list_markets
+        from app.countries import COUNTRIES
+        self.assertEqual(len(list_markets()), 249)
+        for name in COUNTRIES:
+            self.assertEqual(get_market(name).country, name)
+        self.login()
+        self.assertEqual(self.post(country="").status_code, 400)
+        self.assertEqual(self.post(country="Atlantis").status_code, 400)
+        self.assertEqual(self.post(country="Kenya").status_code, 303)
+        now = datetime.now(timezone.utc)
+        self.validate_market("India")
+        self.assertIsNone(dispatch.next_country(self.db, now))
+        self.validate_market("Kenya")
+        self.assertEqual(dispatch.next_country(self.db, now), "Kenya")
+        self.db.execute("UPDATE market_validations SET payment_checked=0")
+        self.assertIsNone(dispatch.next_country(self.db, now))
+
+    def test_delivery_and_interest_needed_for_growth(self):
+        now = datetime.now(timezone.utc)
+        for i in range(30):
+            email = f"test{i}@smallfirm.in"
+            change_preference(self.db, email, "subscribe", "Firm", "India")
+            self.db.execute("""INSERT INTO outreach(lead_id,email,subject,body,status,provider,provider_message_id)
+                VALUES (?,?,'Review','Review','SENT','brevo',?)""", (i+1,email,str(i)))
+            self.db.execute("""INSERT INTO email_events(email,event_type,provider,provider_message_id)
+                VALUES (?,'delivered','brevo',?)""", (email,str(i)))
+        self.assertEqual(dispatch.run_limit(self.db, now), 5)
+        for i in range(6):
+            self.db.execute("""INSERT INTO reply_events(lead_id,idempotency_key,from_email,intent,source)
+                VALUES (?,?,?,'INTERESTED','brevo_inbound_parse')""", (i+1,str(i),f"test{i}@smallfirm.in"))
+            self.assertEqual(dispatch.run_limit(self.db, now), 5 if i == 0 else 10 if i == 5 else 7)
+        self.db.execute("UPDATE email_events SET event_type='spam' WHERE provider_message_id='1'")
+        self.assertEqual(dispatch.run_limit(self.db, now), 5)
 
     def test_bounce_alias(self):
         process_brevo_event(self.db, {"event": "hardBounce", "email": self.email})
@@ -107,5 +148,5 @@ class PermissionTests(unittest.TestCase):
         self.db.execute("UPDATE outreach_dispatch SET outcome='accepted'")
         self.assertFalse(dispatch.reserve(self.db, "42", "first", now + timedelta(seconds=10)))
         for i in range(1, 6):
-            self.assertEqual(dispatch.reserve(self.db, "42", str(i), now + timedelta(seconds=i*10)), i < 5)
+            self.assertEqual(bool(dispatch.reserve(self.db, "42", str(i), now + timedelta(seconds=i*10))), i < 5)
             self.db.execute("UPDATE outreach_dispatch SET outcome='accepted'")

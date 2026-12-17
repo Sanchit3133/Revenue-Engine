@@ -9,6 +9,7 @@ and willingness to pay before outreach.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from app.countries import COUNTRIES
 
 
 @dataclass(frozen=True)
@@ -72,6 +73,19 @@ PROFILES: dict[str, MarketProfile] = {
     "bangladesh": _profile("Bangladesh", "Crowded-market comparison", "selective", "Bangla and English depending on audience", "User hypothesis: crowded provider market; validate niche before entry", ("Competition", "Language localization", "Differentiation")),
     "pakistan": _profile("Pakistan", "Crowded-market comparison", "selective", "Urdu and English depending on audience", "User hypothesis: crowded provider market; validate niche before entry", ("Competition", "Differentiation", "Payment access")),
 }
+
+
+# Preserve the original profiles and owner-selected priorities.
+
+for _country in COUNTRIES:
+    if _country == "Côte d'Ivoire":
+        continue  # existing profile uses an ASCII lookup key
+    PROFILES.setdefault(_country.casefold(), _profile(
+        _country, "International research", "research-only",
+        "Ask the buyer which language they prefer.",
+        "Demand and service availability require local evidence.",
+        ("Local rules", "Payment and settlement availability", "Localization"),
+    ))
 
 
 def get_market(country: str) -> MarketProfile:

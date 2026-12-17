@@ -2,8 +2,8 @@
 *{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#101828;font:15px/1.55 system-ui,sans-serif}.wrap{width:min(1000px,calc(100% - 32px));margin:36px auto}.head,.card{background:#fff;border:1px solid #e4e7ec;border-radius:16px;padding:22px;margin-bottom:18px}.head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.muted{color:#667085}h1{margin:0}h2{margin-top:0}.button{border:1px solid #d0d5dd;border-radius:9px;padding:9px 13px;background:#fff;color:#101828;font-weight:700;cursor:pointer}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #eaecf0;vertical-align:top}th{font-size:13px;color:#475467}.empty{color:#667085;padding:12px 0;display:block}@media(max-width:620px){.tablewrap{overflow-x:auto}table{min-width:520px}}
 </style></head><body><main class="wrap"><header class="head"><div><h1>Your Revenue Engine account</h1><div class="muted">{{ email }}</div></div><form method="post" action="/customer/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button" type="submit">Sign out</button></form></header>
 <section class="card" id="outreach">
-<h2>Enquiry follow-up review · India</h2>
-<p class="muted">Optional emails for businesses in India. Your projects, account and payment messages are independent of this choice. <a href="/privacy">Privacy policy</a></p>
+<h2>Enquiry follow-up review</h2>
+<p class="muted">Optional emails in English. Availability depends on local review. Your projects, account and payment messages are independent of this choice. <a href="/privacy">Privacy policy</a></p>
 {% if marketing == "stopped" %}<p>Outreach emails are stopped for this address.</p>
 {% else %}
 <form method="post" action="/customer/outreach">
@@ -11,6 +11,10 @@
 {% if marketing == "active" %}
 <p>You requested an email review and up to two reminders.</p>
 {% else %}
+<p><label>Country or territory <select required name="country">
+<option value="">Select your business location</option>
+{% for country in countries %}<option>{{ country }}</option>{% endfor %}
+</select></label></p>
 <p><label>Business name <input name="business" minlength="2" maxlength="100" required></label></p>
 <p><label><input type="checkbox" name="permission" value="yes" required> {{ notice }}</label></p>
 <button class="button" name="action" value="subscribe">Request email review</button>

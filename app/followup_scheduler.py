@@ -70,7 +70,7 @@ def cancel_follow_ups(conn: Any, lead_id: int, *, reason: str, commit: bool = Tr
     return int(cursor.rowcount or 0)
 
 
-def claim_due_follow_ups(conn: Any, *, limit: int = 5, now: datetime | None = None) -> list[dict[str, Any]]:
+def claim_due_follow_ups(conn: Any, *, country: str | None = None, limit: int = 5, now: datetime | None = None) -> list[dict[str, Any]]:
     """Atomically claim a bounded number of overdue reminders.
 
     Conditional updates make overlapping workers idempotent; only a worker
@@ -83,9 +83,10 @@ def claim_due_follow_ups(conn: Any, *, limit: int = 5, now: datetime | None = No
         """SELECT id, lead_id, source_outreach_id, attempt_number, due_at, prepared_outreach_id
            FROM follow_up_schedule
            WHERE status = ? AND due_at <= ?
+           AND (? = '' OR lead_id IN (SELECT id FROM leads WHERE country=?))
            ORDER BY due_at ASC, id ASC
            LIMIT ?""",
-        (SCHEDULED, cutoff, int(limit)),
+        (SCHEDULED, cutoff, country or "", country or "", int(limit)),
     ).fetchall()
     claimed: list[dict[str, Any]] = []
     for row in rows:

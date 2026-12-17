@@ -8,7 +8,7 @@ import time
 from typing import Any, Callable, Protocol
 
 from app.config import settings
-from app.marketing import permitted
+from app.marketing import permitted, validated
 from app.outreach import (
     PREPARED_STATUS,
     Message,
@@ -127,6 +127,9 @@ def send_prepared(
     if not permitted(lead, row["email"]):
         return DeliveryResult(outreach_id, False, dry_run, "blocked_before_send:consent_required", provider=selected_provider)
 
+    if not validated(conn, lead["country"]):
+        return DeliveryResult(outreach_id, False, dry_run, "blocked_before_send:market_required", provider=selected_provider)
+
     if dry_run:
         return DeliveryResult(
             outreach_id,
@@ -158,13 +161,15 @@ def send_prepared(
         "SELECT 1 FROM suppressions WHERE lower(trim(email)) = lower(trim(?)) LIMIT 1",
         (row["email"],),
     ).fetchone()
-    if lead is None or suppressed or str(lead["state"]) not in allowed_states or not permitted(lead, row["email"]):
+    if lead is None or suppressed or str(lead["state"]) not in allowed_states or not permitted(lead, row["email"]) or not validated(conn, lead["country"]):
         if lead is None:
             block_reason = "blocked_after_claim:lead_missing"
         elif suppressed:
             block_reason = "blocked_after_claim:recipient_suppressed"
         elif not permitted(lead, row["email"]):
             block_reason = "blocked_after_claim:consent_required"
+        elif not validated(conn, lead["country"]):
+            block_reason = "blocked_after_claim:market_required"
         else:
             block_reason = "blocked_after_claim:lead_state_" + str(lead["state"])
         mark_failed(conn, outreach_id, provider=selected_provider, reason=block_reason)

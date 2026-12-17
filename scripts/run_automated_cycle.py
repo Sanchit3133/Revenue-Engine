@@ -25,6 +25,7 @@ from app.followup_scheduler import (
     release_stale_claims,
 )
 from app.marketing import permitted, SOURCE, NOTICE
+from app.market_strategy import get_market
 from app.outreach import prepare_first_contact, prepare_follow_up
 from scripts.overture_discovery import DiscoveryError, discover_and_persist
 
@@ -82,14 +83,14 @@ def _send_one(conn, outreach_id: int, sent_this_run: int) -> tuple[bool, str]:
 
 
 def _process_due_reminders(
-    conn, *, max_sends: int, already_sent: int, consecutive_failures: int = 0
+    conn, *, country: str, max_sends: int, already_sent: int, consecutive_failures: int = 0
 ) -> tuple[int, int, int, bool]:
     """Prepare and deliver overdue reminders before any new first contacts."""
     release_stale_claims(conn, age_minutes=60)
     capacity = min(max_sends - already_sent, _daily_capacity(conn))
     if capacity <= 0:
         return 0, 0, consecutive_failures, False
-    due = claim_due_follow_ups(conn, limit=min(25, capacity))
+    due = claim_due_follow_ups(conn, country=country, limit=min(25, capacity))
     accepted = 0
     failed = 0
     stopped = False
@@ -97,7 +98,7 @@ def _process_due_reminders(
         schedule_id = int(record["id"])
         lead_id = int(record["lead_id"])
         lead = conn.execute("SELECT * FROM leads WHERE id=?", (lead_id,)).fetchone()
-        if not lead or not permitted(lead, lead["email"] or ""):
+        if not lead or lead["country"] != country or not permitted(lead, lead["email"] or ""):
             cancel_follow_ups(conn, lead_id, reason="consent_required")
             continue
         existing_outreach_id = record.get("prepared_outreach_id")
@@ -169,21 +170,21 @@ def _process_due_reminders(
 
 
 def _prepare_and_send_first_contacts(
-    conn, *, max_sends: int, already_sent: int, consecutive_failures: int = 0
+    conn, *, country: str, max_sends: int, already_sent: int, consecutive_failures: int = 0
 ) -> tuple[int, int, int, int, bool]:
     remaining = min(max_sends - already_sent, _daily_capacity(conn))
     if remaining <= 0:
         return 0, 0, 0, consecutive_failures, False
     rows = conn.execute(
         """SELECT l.id FROM leads l
-           WHERE l.state = 'QUALIFIED' AND l.country='India'
+           WHERE l.state = 'QUALIFIED' AND l.country=?
              AND l.email_marketing_consent=1 AND l.email_marketing_consent_at IS NOT NULL
              AND l.email_marketing_consent_source=? AND l.email_marketing_consent_evidence=?
              AND NOT EXISTS (SELECT 1 FROM suppressions s WHERE lower(trim(s.email))=lower(trim(l.email)))
              AND NOT EXISTS (SELECT 1 FROM outreach o WHERE o.lead_id = l.id)
            ORDER BY l.score DESC, l.id ASC
            LIMIT ?""",
-        (SOURCE, NOTICE, min(remaining, 25)),
+        (country, SOURCE, NOTICE + " " + country, min(remaining, 25)),
     ).fetchall()
     accepted = failed = prepared = 0
     stopped = False
@@ -239,8 +240,9 @@ def run_cycle(*, country: str = "India", max_new: int = 5, live: bool = False) -
     if not 1 <= max_new <= 5:
         raise ValueError("max_new must be between 1 and 5")
     if live:
-        if country != "India" or not settings.market_validation_required:
-            raise RuntimeError("Live outreach requires India validation.")
+        country = get_market(country).country
+        if not settings.market_validation_required:
+            raise RuntimeError("Live outreach requires per-market validation.")
         enabled = os.getenv("REVENUE_ENGINE_AUTOMATION_ENABLED", "").strip().lower() == "true"
         if not enabled:
             raise RuntimeError("Live automation is disabled. Enable REVENUE_ENGINE_AUTOMATION_ENABLED only after acceptance checks.")
@@ -315,7 +317,7 @@ def run_cycle(*, country: str = "India", max_new: int = 5, live: bool = False) -
 
         run_limit = min(max_new, 5, int(settings.campaign_limit), int(settings.daily_limit))
         reminders_ok, reminders_failed, consecutive_failures, breaker_open = _process_due_reminders(
-            conn, max_sends=run_limit, already_sent=0
+            conn, country=country, max_sends=run_limit, already_sent=0
         )
         summary["accepted_by_provider"] += reminders_ok
         summary["failed_or_blocked"] += reminders_failed
@@ -325,7 +327,7 @@ def run_cycle(*, country: str = "India", max_new: int = 5, live: bool = False) -
         else:
             prepared, first_ok, first_failed, consecutive_failures, breaker_open = _prepare_and_send_first_contacts(
                 conn,
-                max_sends=run_limit,
+                country=country, max_sends=run_limit,
                 already_sent=reminders_ok + reminders_failed,
                 consecutive_failures=consecutive_failures,
             )
