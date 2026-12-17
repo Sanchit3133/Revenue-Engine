@@ -119,3 +119,24 @@ def razorpay_webhook():
     if not result.get("accepted"):
         return jsonify(result), 400
     return jsonify(result), 200
+
+
+@webhooks_bp.post("/internal/replies")
+def sync_replies():
+    import hmac
+    import os
+    from app.reply_sync import receive
+
+    token = os.getenv("REPLY_SYNC_TOKEN", "")
+    if len(token) < 32:
+        return {"status": "disabled"}, 503
+    auth = request.headers.get("Authorization", "")
+    if not hmac.compare_digest(auth.encode(), ("Bearer " + token).encode()):
+        return {"status": "unauthorized"}, 401
+    if not request.content_length or request.content_length > 80000:
+        return {"status": "invalid_size"}, 413
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return {"status": "invalid"}, 400
+    with connect() as conn:
+        return receive(conn, data)

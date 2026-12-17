@@ -42,6 +42,7 @@ class DeliveryResult:
 def _provider_details(provider: str | None) -> tuple[str, SenderFunction, str | None, str | None, str | None]:
     selected = (provider or settings.email_provider).strip().lower()
     if selected == "brevo":
+        from app.reply_sync import campaign_address
         from app.brevo_client import send_message as send_brevo_message
 
         return (
@@ -49,7 +50,7 @@ def _provider_details(provider: str | None) -> tuple[str, SenderFunction, str | 
             send_brevo_message,
             settings.brevo_api_key,
             settings.brevo_sender,
-            settings.brevo_reply_to,
+            campaign_address(settings.brevo_reply_to),
         )
     if selected == "sendgrid":
         return (
