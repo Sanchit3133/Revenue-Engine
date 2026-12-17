@@ -16,7 +16,7 @@ class PublicPolicyTests(unittest.TestCase):
         "terms": "Terms and Conditions",
         "refund": "Refund Policy",
         "cancellation": "Cancellation Policy",
-        "delivery": "Digital Delivery",
+        "delivery": "Shipping Policy and Digital Delivery",
         "contact": "Contact Us",
     }
 
@@ -54,6 +54,8 @@ class PublicPolicyTests(unittest.TestCase):
             html = self.client.get("/" + slug).get_data(as_text=True)
             self.assertIn("written agreement", html)
             self.assertIn("applicable rights", html.lower())
+        delivery = self.client.get("/delivery").get_data(as_text=True)
+        self.assertIn("We do not ship physical goods", delivery)
         terms = self.client.get("/terms").get_data(as_text=True)
         self.assertIn("verified payment and owner approval", terms)
         self.assertIn("INR", terms)
