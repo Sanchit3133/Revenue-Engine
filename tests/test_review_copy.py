@@ -13,7 +13,7 @@ class ReviewCopyTests(unittest.TestCase):
             ("みらい", "what’s included"), ("", "your business"),
         ]:
             with self.subTest(name=name):
-                lead = {"business_name": name, "email": "sasha@example.org"}
+                lead = {"business_name": name, "email": "sasha@review.test"}
                 first = _build_first_contact_message(lead, url)
                 self.assertIn(phrase, first.body)
                 self.assertEqual(first.body.count(url), 1)
@@ -29,5 +29,5 @@ class ReviewCopyTests(unittest.TestCase):
 
     def test_unsafe_or_missing_names(self):
         for name in ["Bad\nBcc: injected", "click.example", "<html>", "Buy Now", None]:
-            lead = {"business_name": name, "email": "sasha@example.org"}
+            lead = {"business_name": name, "email": "sasha@review.test"}
             self.assertIn("your business", _build_first_contact_message(lead).body)
