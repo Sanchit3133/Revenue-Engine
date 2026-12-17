@@ -11,7 +11,9 @@ ISSUER = "https://token.actions.githubusercontent.com"
 AUDIENCE = "https://app.sanchit-agarwal.me/internal/outreach"
 REPO = "Sanchit3133/Revenue-Engine"
 BRANCH = "refs/heads/main"
-WORKFLOW = REPO + "/.github/workflows/automated-acquisition-cycle.yml@" + BRANCH
+WORKFLOW_PATH = "/.github/workflows/automated-acquisition-cycle.yml@"
+WORKFLOW = REPO + WORKFLOW_PATH + BRANCH
+IMMUTABLE_REPO = "Sanchit3133@104046011/Revenue-Engine@1361249936"
 
 
 def authenticate(token, *, verify_only=False):
@@ -35,8 +37,12 @@ def authenticate(token, *, verify_only=False):
 
 
 def authorized_claims(claims, *, verify_only=False):
-    expected = {"repository": REPO, "repository_id": "1361249936", "ref": BRANCH,
-                "workflow_ref": WORKFLOW, "sub": "repo:" + REPO + ":ref:" + BRANCH,
+    # Only the isolated verification audience can exercise a non-main ref.
+    ref = os.getenv("GITHUB_REF", BRANCH) if verify_only else BRANCH
+    expected = {"repository": REPO, "repository_id": "1361249936", "ref": ref,
+                "repository_owner_id": "104046011",
+                "workflow_ref": REPO + WORKFLOW_PATH + ref,
+                "sub": "repo:" + IMMUTABLE_REPO + ":ref:" + ref,
                 "run_attempt": "1"}
     if any(claims.get(k) != v for k, v in expected.items()):
         return None

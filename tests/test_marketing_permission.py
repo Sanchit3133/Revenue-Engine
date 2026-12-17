@@ -130,10 +130,18 @@ class PermissionTests(unittest.TestCase):
 
     def test_github_identity(self):
         claims = dict(repository=dispatch.REPO, repository_id="1361249936", ref=dispatch.BRANCH,
-                      sub="repo:" + dispatch.REPO + ":ref:" + dispatch.BRANCH,
+                      repository_owner_id="104046011",
+                      sub="repo:" + dispatch.IMMUTABLE_REPO + ":ref:" + dispatch.BRANCH,
                       event_name="schedule", workflow_ref=dispatch.WORKFLOW,
                       run_attempt="1", run_id="123", jti="abcdefgh")
         self.assertEqual(dispatch.authorized_claims(claims), ("123", "abcdefgh"))
+        with patch.dict("os.environ", {"GITHUB_REF": "refs/heads/other"}):
+            other = {**claims, "ref": "refs/heads/other", "event_name": "push",
+                     "workflow_ref": dispatch.REPO + dispatch.WORKFLOW_PATH + "refs/heads/other",
+                     "sub": "repo:" + dispatch.IMMUTABLE_REPO + ":ref:refs/heads/other"}
+            self.assertTrue(dispatch.authorized_claims(other, verify_only=True))
+            self.assertIsNone(dispatch.authorized_claims(other))
+            self.assertIsNone(dispatch.authorized_claims({**other, "event_name": "schedule"}))
         for k in claims:
             self.assertIsNone(dispatch.authorized_claims({**claims, k: "unexpected!"}))
         self.assertIsNone(dispatch.authenticate("not-a-token"))
@@ -147,7 +155,8 @@ class PermissionTests(unittest.TestCase):
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         now = int(time.time())
         claims = dict(repository=dispatch.REPO, repository_id="1361249936", ref=dispatch.BRANCH,
-                      sub="repo:" + dispatch.REPO + ":ref:" + dispatch.BRANCH,
+                      repository_owner_id="104046011",
+                      sub="repo:" + dispatch.IMMUTABLE_REPO + ":ref:" + dispatch.BRANCH,
                       event_name="schedule", workflow_ref=dispatch.WORKFLOW, iss=dispatch.ISSUER,
                       run_attempt="1", run_id="123", jti="abcdefgh", iat=now, exp=now+300)
         with patch("jwt.PyJWKClient") as keys:
