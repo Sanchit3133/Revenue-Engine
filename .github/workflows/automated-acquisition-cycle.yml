@@ -2,7 +2,7 @@ name: Revenue Engine automated acquisition and follow-up
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'fix/**']
     paths:
       - '.github/workflows/automated-acquisition-cycle.yml'
       - 'app/outreach_dispatch.py'
@@ -49,6 +49,17 @@ jobs:
               timeout=10, allow_redirects=False)
           token = response.json()['value']
           if not authenticate(token, verify_only=True):
+              # Print only names of mismatching public metadata fields.
+              import jwt
+              from app.outreach_dispatch import REPO, IMMUTABLE_REPO, WORKFLOW_PATH
+              claims = jwt.decode(token, options={"verify_signature": False})
+              ref = os.environ["GITHUB_REF"]
+              expected = dict(repository=REPO, repository_id="1361249936",
+                  repository_owner_id="104046011", ref=ref, event_name="push",
+                  sub="repo:" + IMMUTABLE_REPO + ":ref:" + ref,
+                  workflow_ref=REPO + WORKFLOW_PATH + ref, run_attempt="1",
+                  aud=AUDIENCE + "/verification")
+              print("Unexpected field names", [k for k,v in expected.items() if claims.get(k) != v])
               raise SystemExit("GitHub workflow identity check failed")
           if authenticate(token):
               raise SystemExit("Non-sending identity was accepted for dispatch")
