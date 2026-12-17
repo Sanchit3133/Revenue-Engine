@@ -207,6 +207,17 @@ def check(browser, origin, inbox, orders):
     assert len(inbox) == 5 and inbox[4]["to"] == [{"email": BUYER}]
     attachment = base64.b64decode(inbox[4]["attachment"][0]["content"])
     assert b"Weekend classes only" in attachment and b"30,000" not in attachment
+    tab.goto(local + "/customer")
+    expect(tab.locator("#outreach [name=permission]")).not_to_be_checked()
+    tab.select_option("#outreach select", label="Kenya")
+    tab.fill("#outreach [name=business]", "Example Academy")
+    tab.check("#outreach [name=permission]")
+    tab.click("#outreach [value=subscribe]")
+    expect(tab.locator("#outreach")).to_contain_text("You requested")
+    tab.click("#outreach [value=withdraw]")
+    expect(tab.locator("#outreach")).to_contain_text("are stopped")
+    assert len(inbox) == 5
+    print("Optional mobile opt-in and withdrawal passed without triggering email")
     assert not errors, errors
     print("Desktop owner review, simulated checkout, signed capture and single attachment passed")
 

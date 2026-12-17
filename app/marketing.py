@@ -16,7 +16,7 @@ def permitted(lead, recipient):
         lead and lead["email_marketing_consent"] == 1
         and lead["email_marketing_consent_source"] == SOURCE
         and lead["email_marketing_consent_at"]
-        and lead["email_marketing_consent_evidence"] == NOTICE + " " + lead["country"]
+        and lead["email_marketing_consent_evidence"] == NOTICE + " " + lead["country"] + " " + recipient.strip().lower()
         and (lead["email"] or "").strip().lower() == recipient.strip().lower()
     )
 
@@ -56,7 +56,7 @@ def change_preference(conn, email, action, business="", country=""):
     if not country:
         raise ValueError("Select your business location.")
     country = get_market(country).country
-    evidence = NOTICE + " " + country
+    evidence = NOTICE + " " + country + " " + email
     if not 2 <= len(business) <= 100 or not business.isprintable() or any(c in business for c in "<>@/"):
         raise ValueError("Enter a business name of 2–100 characters without links or markup.")
     if preference(conn, email) != "available":

@@ -140,6 +140,23 @@ class PermissionTests(unittest.TestCase):
         with patch.dict("os.environ", {}, clear=True):
             self.assertEqual(dispatch.dispatch("")[1], 503)
 
+    def test_signed_identity_and_wrong_audience(self):
+        import jwt
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        import time
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        now = int(time.time())
+        claims = dict(repository=dispatch.REPO, repository_id="1361249936", ref=dispatch.BRANCH,
+                      sub="repo:" + dispatch.REPO + ":ref:" + dispatch.BRANCH,
+                      event_name="schedule", workflow_ref=dispatch.WORKFLOW, iss=dispatch.ISSUER,
+                      run_attempt="1", run_id="123", jti="abcdefgh", iat=now, exp=now+300)
+        with patch("jwt.PyJWKClient") as keys:
+            keys.return_value.get_signing_key_from_jwt.return_value.key = key.public_key()
+            for aud in [dispatch.AUDIENCE, "wrong-audience"]:
+                token = jwt.encode(dict(claims, aud=aud), key, algorithm="RS256", headers={"kid": "test"})
+                self.assertEqual(dispatch.authenticate(token),
+                                 ("123", "abcdefgh") if aud == dispatch.AUDIENCE else None)
+
     def test_dispatch_replay_and_limit(self):
         self.db.create_function("pg_advisory_xact_lock", 1, lambda _: 1)
         now = datetime.now(timezone.utc)

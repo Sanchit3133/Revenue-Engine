@@ -72,6 +72,27 @@ class TestPostgreSQLConnection(unittest.TestCase):
             conn.rollback()
             conn.close()
 
+    def test_private_outreach_queue_in_disposable_postgres(self):
+        from datetime import datetime, timezone
+        from app.outreach_dispatch import next_country, reserve
+        from app.marketing import change_preference
+        with database.connect() as conn:
+            # Keep fixtures session-local even if a developer runs this manually.
+            for table in ("leads", "suppressions", "outreach", "follow_up_schedule",
+                          "market_validations", "email_events", "reply_events", "outreach_dispatch"):
+                conn.execute(f"CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING ALL)")
+            now = datetime.now(timezone.utc)
+            change_preference(conn, "buyer@example.test", "subscribe", "Example Academy", "Kenya")
+            self.assertIsNone(next_country(conn, now))
+            conn.execute("""INSERT INTO market_validations(country,status,payment_checked,
+                language_checked,reachability_checked,competition_checked,demand_checked,
+                compliance_checked,unit_economics_checked,evidence_notes,validated_at)
+                VALUES ('Kenya','VALIDATED',1,1,1,1,1,1,1,'Test fixture for a reviewed market only',CURRENT_TIMESTAMP)""")
+            self.assertEqual(next_country(conn, now), "Kenya")
+            self.assertTrue(reserve(conn, "123", "synthetic-test", now))
+            change_preference(conn, "buyer@example.test", "withdraw")
+            self.assertIsNone(next_country(conn, now))
+
     def test_health_check_reports_postgresql(self):
         self.assertEqual(database.health_check(), "postgresql")
 

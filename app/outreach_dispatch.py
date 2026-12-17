@@ -57,7 +57,7 @@ def next_country(conn, now):
            LEFT JOIN follow_up_schedule f ON f.lead_id=l.id AND f.status='SCHEDULED' AND f.due_at<=?
            WHERE m.status='VALIDATED' AND l.email_marketing_consent=1
              AND l.email_marketing_consent_at IS NOT NULL AND l.email_marketing_consent_source=?
-             AND l.email_marketing_consent_evidence=(? || l.country)
+             AND l.email_marketing_consent_evidence=(? || l.country || ' ' || lower(trim(l.email)))
              AND NOT EXISTS (SELECT 1 FROM suppressions s WHERE lower(trim(s.email))=lower(trim(l.email)))
              AND ((l.state='QUALIFIED' AND NOT EXISTS (SELECT 1 FROM outreach o WHERE o.lead_id=l.id))
                   OR (l.state IN ('CONTACTED','DELIVERED') AND f.id IS NOT NULL))

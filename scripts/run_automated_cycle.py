@@ -179,12 +179,12 @@ def _prepare_and_send_first_contacts(
         """SELECT l.id FROM leads l
            WHERE l.state = 'QUALIFIED' AND l.country=?
              AND l.email_marketing_consent=1 AND l.email_marketing_consent_at IS NOT NULL
-             AND l.email_marketing_consent_source=? AND l.email_marketing_consent_evidence=?
+             AND l.email_marketing_consent_source=? AND l.email_marketing_consent_evidence=(? || lower(trim(l.email)))
              AND NOT EXISTS (SELECT 1 FROM suppressions s WHERE lower(trim(s.email))=lower(trim(l.email)))
              AND NOT EXISTS (SELECT 1 FROM outreach o WHERE o.lead_id = l.id)
            ORDER BY l.score DESC, l.id ASC
            LIMIT ?""",
-        (country, SOURCE, NOTICE + " " + country, min(remaining, 25)),
+        (country, SOURCE, NOTICE + " " + country + " ", min(remaining, 25)),
     ).fetchall()
     accepted = failed = prepared = 0
     stopped = False
