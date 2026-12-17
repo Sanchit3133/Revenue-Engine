@@ -249,8 +249,8 @@ def _build_first_contact_message(lead: Any, consultation_url: str | None = None)
         subject="Quick question about your enquiries",
         body=(
             f"Hi,\n\n"
-            f"I was looking at {business_name} and had a quick question "
-            f"about your course/admission enquiries.\n\n"
+            f"You requested an enquiry follow-up review for {business_name} "
+            f"from Revenue Engine.\n\n"
             f"When someone makes an enquiry but does not respond after "
             f"the first conversation, how do you currently track and "
             f"follow up with them?\n\n"
@@ -259,7 +259,7 @@ def _build_first_contact_message(lead: Any, consultation_url: str | None = None)
             + f"Best,\n"
             f"Sanchit\n\n"
             f"If you would rather not receive messages from me, just "
-            f"reply STOP."
+            f"reply STOP or stop outreach in your Revenue Engine account."
         ),
     )
 

@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import Mock
 
 from app.database import SCHEMA
+from app.marketing import SOURCE, NOTICE
 from app.models import LeadState
 from app.outreach import (
     PREPARED_STATUS,
@@ -40,6 +41,9 @@ class TestCampaignSender(unittest.TestCase):
                 LeadState.QUALIFIED.value,
             ),
         )
+        self.conn.execute("""UPDATE leads SET email_marketing_consent=1,
+            email_marketing_consent_at=CURRENT_TIMESTAMP,email_marketing_consent_source=?,
+            email_marketing_consent_evidence=?""", (SOURCE, NOTICE))
         self.conn.commit()
 
         self.lead_id = self.conn.execute(

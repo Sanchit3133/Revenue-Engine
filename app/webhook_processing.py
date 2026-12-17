@@ -122,7 +122,7 @@ def process_brevo_event(conn, payload: dict[str, Any]) -> dict[str, Any]:
         state_row = conn.execute("SELECT state FROM leads WHERE id = ?", (lead_id,)).fetchone()
         if state_row and state_row["state"] == LeadState.CONTACTED.value:
             transition(conn, lead_id, LeadState.DELIVERED, reason="brevo_delivered_event")
-    elif event_type in {"hard_bounce", "hard_bounced", "invalid_email"}:
+    elif event_type in {"hard_bounce", "hard_bounced", "hardbounce", "invalid", "invalid_email", "blocked"}:
         _suppress(conn, email, event_type, "brevo_webhook")
         _cancel_follow_ups_for_email(conn, email, f"brevo_{event_type}")
         if lead_id is not None:

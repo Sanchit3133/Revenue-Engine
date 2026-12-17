@@ -23,6 +23,14 @@ class DatabaseConnectionError(RuntimeError):
 INTEGRITY_ERRORS = (sqlite3.IntegrityError, psycopg.IntegrityError)
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS outreach_dispatch (
+    token_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    slot INTEGER NOT NULL,
+    started_at TEXT NOT NULL,
+    outcome TEXT NOT NULL DEFAULT 'pending',
+    UNIQUE(run_id,slot)
+);
 CREATE TABLE IF NOT EXISTS leads (
     id INTEGER PRIMARY KEY AUTOINCREMENT, place_id TEXT UNIQUE,
     business_name TEXT NOT NULL, address TEXT, phone TEXT, website TEXT,

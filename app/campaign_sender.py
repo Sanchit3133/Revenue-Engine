@@ -8,6 +8,7 @@ import time
 from typing import Any, Callable, Protocol
 
 from app.config import settings
+from app.marketing import permitted
 from app.outreach import (
     PREPARED_STATUS,
     Message,
@@ -102,7 +103,7 @@ def send_prepared(
 
     # Re-check recipient suppression and lead status immediately before the
     # external request. A reply/opt-out can arrive after message preparation.
-    lead = conn.execute("SELECT state FROM leads WHERE id = ?", (row["lead_id"],)).fetchone()
+    lead = conn.execute("SELECT * FROM leads WHERE id = ?", (row["lead_id"],)).fetchone()
     if lead is None:
         if not dry_run:
             mark_failed(conn, outreach_id, provider=selected_provider, reason="blocked_before_send:lead_missing")
@@ -122,6 +123,9 @@ def send_prepared(
         if not dry_run:
             mark_failed(conn, outreach_id, provider=selected_provider, reason=reason)
         return DeliveryResult(outreach_id, False, dry_run, reason, provider=selected_provider)
+
+    if not permitted(lead, row["email"]):
+        return DeliveryResult(outreach_id, False, dry_run, "blocked_before_send:consent_required", provider=selected_provider)
 
     if dry_run:
         return DeliveryResult(
@@ -149,16 +153,18 @@ def send_prepared(
 
     # One last persisted check after claiming and immediately before provider I/O.
     # In particular, a reply/STOP may have arrived while this row was prepared.
-    lead = conn.execute("SELECT state FROM leads WHERE id = ?", (row["lead_id"],)).fetchone()
+    lead = conn.execute("SELECT * FROM leads WHERE id = ?", (row["lead_id"],)).fetchone()
     suppressed = conn.execute(
         "SELECT 1 FROM suppressions WHERE lower(trim(email)) = lower(trim(?)) LIMIT 1",
         (row["email"],),
     ).fetchone()
-    if lead is None or suppressed or str(lead["state"]) not in allowed_states:
+    if lead is None or suppressed or str(lead["state"]) not in allowed_states or not permitted(lead, row["email"]):
         if lead is None:
             block_reason = "blocked_after_claim:lead_missing"
         elif suppressed:
             block_reason = "blocked_after_claim:recipient_suppressed"
+        elif not permitted(lead, row["email"]):
+            block_reason = "blocked_after_claim:consent_required"
         else:
             block_reason = "blocked_after_claim:lead_state_" + str(lead["state"])
         mark_failed(conn, outreach_id, provider=selected_provider, reason=block_reason)

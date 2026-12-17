@@ -24,6 +24,7 @@ from app.followup_scheduler import (
     release_claim,
     release_stale_claims,
 )
+from app.marketing import permitted, SOURCE, NOTICE
 from app.outreach import prepare_first_contact, prepare_follow_up
 from scripts.overture_discovery import DiscoveryError, discover_and_persist
 
@@ -58,7 +59,7 @@ def _daily_capacity(conn) -> int:
         (today + "%",),
     ).fetchone()
     used = int(row["n"] or 0) if row else 0
-    return max(0, int(settings.daily_limit) - used)
+    return max(0, min(10, int(settings.daily_limit)) - used)
 
 
 def _pace_before_send(sent_this_run: int) -> None:
@@ -95,6 +96,10 @@ def _process_due_reminders(
     for record in due:
         schedule_id = int(record["id"])
         lead_id = int(record["lead_id"])
+        lead = conn.execute("SELECT * FROM leads WHERE id=?", (lead_id,)).fetchone()
+        if not lead or not permitted(lead, lead["email"] or ""):
+            cancel_follow_ups(conn, lead_id, reason="consent_required")
+            continue
         existing_outreach_id = record.get("prepared_outreach_id")
 
         if existing_outreach_id is not None:
@@ -136,7 +141,7 @@ def _process_due_reminders(
                 conn,
                 lead_id,
                 daily_limit=int(settings.daily_limit),
-                domain_cooldown=int(settings.domain_cooldown),
+                domain_cooldown=max(3600, int(settings.domain_cooldown)),
             )
             if not result.allowed or result.outreach_id is None:
                 if result.reason in TRANSIENT_PREPARATION_REASONS:
@@ -171,11 +176,14 @@ def _prepare_and_send_first_contacts(
         return 0, 0, 0, consecutive_failures, False
     rows = conn.execute(
         """SELECT l.id FROM leads l
-           WHERE l.state = 'QUALIFIED'
+           WHERE l.state = 'QUALIFIED' AND l.country='India'
+             AND l.email_marketing_consent=1 AND l.email_marketing_consent_at IS NOT NULL
+             AND l.email_marketing_consent_source=? AND l.email_marketing_consent_evidence=?
+             AND NOT EXISTS (SELECT 1 FROM suppressions s WHERE lower(trim(s.email))=lower(trim(l.email)))
              AND NOT EXISTS (SELECT 1 FROM outreach o WHERE o.lead_id = l.id)
            ORDER BY l.score DESC, l.id ASC
            LIMIT ?""",
-        (min(remaining, 25),),
+        (SOURCE, NOTICE, min(remaining, 25)),,
     ).fetchall()
     accepted = failed = prepared = 0
     stopped = False
@@ -186,7 +194,7 @@ def _prepare_and_send_first_contacts(
             conn,
             int(row["id"]),
             daily_limit=int(settings.daily_limit),
-            domain_cooldown=int(settings.domain_cooldown),
+            domain_cooldown=max(3600, int(settings.domain_cooldown)),
         )
         if not result.allowed or result.outreach_id is None:
             continue
@@ -231,6 +239,8 @@ def run_cycle(*, country: str = "India", max_new: int = 5, live: bool = False) -
     if not 1 <= max_new <= 5:
         raise ValueError("max_new must be between 1 and 5")
     if live:
+        if country != "India" or not settings.market_validation_required:
+            raise RuntimeError("Live outreach requires India validation.")
         enabled = os.getenv("REVENUE_ENGINE_AUTOMATION_ENABLED", "").strip().lower() == "true"
         if not enabled:
             raise RuntimeError("Live automation is disabled. Enable REVENUE_ENGINE_AUTOMATION_ENABLED only after acceptance checks.")
@@ -273,7 +283,13 @@ def run_cycle(*, country: str = "India", max_new: int = 5, live: bool = False) -
             _record_worker_run(conn, status="blocked", summary=summary)
             return summary
 
-        discovery = discover_and_persist(conn, country=country, max_new=max_new, persist=live)
+        # Public directories are research only. A provider outage must not
+        # interrupt the queue of verified customer requests.
+        discovery = ({
+            "country": country, "city": "", "segment": "requested_enquiry_review",
+            "cities_attempted": 0, "city_data_failures": 0, "places_seen": 0,
+            "site_checks": 0, "published_emails_found": 0, "qualified": 0, "saved": 0,
+        } if live else discover_and_persist(conn, country=country, max_new=max_new, persist=False))
         summary = {
             "mode": "LIVE" if live else "PREVIEW",
             "country": discovery["country"],
@@ -295,7 +311,7 @@ def run_cycle(*, country: str = "India", max_new: int = 5, live: bool = False) -
         if not live:
             return summary
 
-        run_limit = min(int(settings.campaign_limit), int(settings.daily_limit))
+        run_limit = min(max_new, 5, int(settings.campaign_limit), int(settings.daily_limit))
         reminders_ok, reminders_failed, consecutive_failures, breaker_open = _process_due_reminders(
             conn, max_sends=run_limit, already_sent=0
         )
@@ -328,7 +344,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Revenue Engine automated discovery and bounded outreach cycle")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true", help="Inspect prospects without saving or sending")
-    mode.add_argument("--send", action="store_true", help="Persist qualified prospects and run the approved automated campaign")
+    mode.add_argument("--send", action="store_true", help="Process verified email requests and reminders")
     parser.add_argument("--country", default=settings.target_market_country or "India")
     parser.add_argument("--max-new", type=int, default=5)
     args = parser.parse_args()
