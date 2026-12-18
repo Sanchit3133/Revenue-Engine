@@ -7,7 +7,7 @@ on:
       - '.github/workflows/automated-acquisition-cycle.yml'
       - 'app/outreach_dispatch.py'
   schedule:
-    - cron: "30 3 * * *"
+    - cron: "39 * * * *"
   workflow_dispatch:
     inputs:
       confirmation:
@@ -67,7 +67,7 @@ jobs:
           PY
   safeguards:
     if: >-
-      github.repository == 'Sanchit3133/Revenue-Engine' &&
+      github.repository == 'Sanchit3133/Revenue-Engine' && github.event.repository.private == false &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
       vars.REVENUE_ENGINE_AUTOMATION_ENABLED == 'true' &&
       (github.event_name == 'schedule' || inputs.confirmation == 'RUN_AUTOMATED_CYCLE')
@@ -100,6 +100,7 @@ jobs:
           set -euo pipefail
           endpoint='https://app.sanchit-agarwal.me/internal/outreach'
           audience=$(jq -rn --arg url "$endpoint" '$url|@uri')
+          accepted=0
           for step in {1..10}; do
             token=$(curl --silent --show-error --fail --max-time 10 \
               -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -109,8 +110,10 @@ jobs:
               -H "Authorization: Bearer $token" "$endpoint" | jq -er '.status')
             case "$status" in
               idle) break ;;
-              accepted) echo "Provider accepted one email" ;;
+              accepted) accepted=$((accepted + 1)); echo "Provider accepted one email" ;;
               *) exit 1 ;;
             esac
             if [ "$step" -lt 10 ]; then sleep "$((8 + RANDOM % 13))"; fi
           done
+          echo "Provider acceptances in this run: $accepted" >> "$GITHUB_STEP_SUMMARY"
+          echo "The server checks market validation, verified consent, suppression, reply freshness and daily limits. Acceptance does not establish delivery." >> "$GITHUB_STEP_SUMMARY"
