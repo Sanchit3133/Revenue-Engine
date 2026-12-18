@@ -1,0 +1,32 @@
+name: Hourly opportunity finder
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main, feat/hourly-opportunity-finder]
+    paths:
+      - '.github/workflows/opportunity-finder.yml'
+      - 'scripts/opportunity_finder.py'
+      - 'scripts/test_opportunity_finder.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opportunity-finder-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-feeds:
+    if: github.repository == 'Sanchit3133/Revenue-Engine' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test the opportunity finder
+        run: python3 -m unittest scripts.test_opportunity_finder -v
+      - name: Verify RSS integrations and build the opportunity report
+        run: python3 scripts/opportunity_finder.py
