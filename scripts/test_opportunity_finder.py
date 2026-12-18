@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime, timezone
-from scripts.opportunity_finder import build, parse
+from scripts.opportunity_finder import build, parse, scope_question
 
 NOW = datetime(2026, 12, 18, tzinfo=timezone.utc)
 URL = "https://community.make.com/t/project/123"
@@ -39,3 +39,15 @@ class FinderTests(unittest.TestCase):
         self.assertEqual(ok, 1)
         self.assertEqual(report.count("unavailable"), 2)
         self.assertEqual(build(lambda _: None)[1], 0)
+
+    def test_scope_precedence(self):
+        self.assertIn("partial payments", scope_question("QuickBooks", "email"))
+        self.assertIn("reservation", scope_question("Booking form", "payment"))
+        self.assertIn("CRM tagging", scope_question("Help needed", "Gravity Forms"))
+
+    def test_untrusted_scope_never_echoed(self):
+        data = parse("Make", feed("Python ]] unsolicited@example.org | [click]"), NOW)
+        report, _ = build(lambda _: data)
+        self.assertIn("manual step", report)
+        self.assertNotIn("unsolicited", report)
+        self.assertNotIn("[click]", report)
