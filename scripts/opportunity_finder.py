@@ -27,7 +27,7 @@ INDIA = re.compile(
 
 # Only trusted prompts are published. Treat every feed as untrusted input.
 QUESTIONS = (
-    (r"quickbooks|invoice paid|payment.*review",
+    (r"quickbooks|qb.s payment|invoice paid|review after .*payment",
      "Should partial payments wait until the invoice balance reaches zero, and how should repeat customers be handled?"),
     (r"print.on.demand|coloring book",
      "Does the printer need one finished PDF per order or separate files for the cover and interior?"),
@@ -39,8 +39,12 @@ QUESTIONS = (
      "Which pages should pass the first automated audit, and what should happen on timeout?"),
     (r"booking|appointment|reservation",
      "Does the customer need an instant reservation or should someone confirm availability first?"),
-    (r"webhook|stripe|payment|checkout",
+    (r"stripe|payment notification|checkout",
      "If the payment notification arrives twice, which order ID can we use to prevent duplicate fulfilment?"),
+    (r"ai automation|ai implementation|ai agent",
+     "Which decisions can run automatically, and which ones require a person to approve them?"),
+    (r"webhook",
+     "Which events should trigger the integration, and how do you identify a duplicate event?"),
     (r"security|permission",
      "What should each user role be allowed to change, and is there a staging site for testing?"),
     (r"form|enquir|contact page",
