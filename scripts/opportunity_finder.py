@@ -24,6 +24,46 @@ INDIA = re.compile(
     r"pune|chennai|jaipur|kochi|ahmedabad)\b|₹", re.I)
 
 
+
+# Only trusted prompts are published. Treat every feed as untrusted input.
+QUESTIONS = (
+    (r"quickbooks|qb.s payment|invoice paid|review after .*payment",
+     "Should partial payments wait until the invoice balance reaches zero, and how should repeat customers be handled?"),
+    (r"print.on.demand|coloring book",
+     "Does the printer need one finished PDF per order or separate files for the cover and interior?"),
+    (r"voice|inbound call",
+     "When a caller needs a person, where should the conversation and callback details go?"),
+    (r"gravity forms?|renewal",
+     "Can we trace one test submission from the form through CRM tagging to its confirmation email?"),
+    (r"playwright|lighthouse",
+     "Which pages should pass the first automated audit, and what should happen on timeout?"),
+    (r"booking|appointment|reservation",
+     "Does the customer need an instant reservation or should someone confirm availability first?"),
+    (r"stripe|payment notification|checkout",
+     "If the payment notification arrives twice, which order ID can we use to prevent duplicate fulfilment?"),
+    (r"ai automation|ai implementation|ai agent",
+     "Which decisions can run automatically, and which ones require a person to approve them?"),
+    (r"webhook",
+     "Which events should trigger the integration, and how do you identify a duplicate event?"),
+    (r"security|permission",
+     "What should each user role be allowed to change, and is there a staging site for testing?"),
+    (r"form|enquir|contact page",
+     "Are visitors seeing submission errors, or do successful submissions go missing before they reach the team?"),
+    (r"crm|follow.up|email",
+     "Which event starts the follow-up, and what should stop it when a customer replies?"),
+    (r"website|web design|wordpress|landing page",
+     "What is the main task a visitor should be able to finish on a phone?"),
+)
+
+
+def scope_question(title, detail):
+    for part in (title, detail):
+        for pattern, question in QUESTIONS:
+            if re.search(pattern, part, re.I):
+                return question
+    return "Which manual step would you like to replace first, and how would you verify the result?"
+
+
 def parse(source, raw, now):
     if len(raw) > LIMIT or b"<!DOCTYPE" in raw.upper() or b"\0" in raw:
         raise ValueError("unsafe or oversized feed")
@@ -58,7 +98,8 @@ def parse(source, raw, now):
             ("Enquiries", r"lead|crm|form|book|mail"), ("Payments", r"payment|checkout"),
             ("Integration", r"api|webhook|integrat|automat|n8n|make\.com")
         ) if re.search(pattern, title, re.I)]
-        result[link] = (date, source, region, ", ".join(tags) or "Review scope")
+        result[link] = (date, source, region, ", ".join(tags) or "Review scope",
+                        scope_question(title, detail))
     if not valid:
         raise ValueError("no usable RSS entries")
     return result
@@ -88,10 +129,10 @@ def build(check_feed=check):
                 healthy += 1
                 rows.update(batch)
             lines.append(f"- {name} · " + ("unavailable" if batch is None else f"{len(batch)} matches"))
-    lines.extend(["", "Published UTC | Source | Service | Region", "---|---|---|---"])
-    for url, (date, source, region, tags) in sorted(
+    lines.extend(["", "Published UTC | Source | Service | Region | Suggested scope question", "---|---|---|---|---"])
+    for url, (date, source, region, tags, question) in sorted(
             rows.items(), key=lambda pair: pair[1][0], reverse=True):
-        lines.append(f"{date:%Y-%m-%d %H:%M} | [{source}]({url}) | {tags} | {region}")
+        lines.append(f"{date:%Y-%m-%d %H:%M} | [{source}]({url}) | {tags} | {region} | {question}")
     return "\n".join(lines), healthy
 
 

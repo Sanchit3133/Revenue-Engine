@@ -1,10 +1,10 @@
 name: Hourly opportunity finder
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '37 * * * *'
   workflow_dispatch:
   push:
-    branches: [main, feat/hourly-opportunity-finder]
+    branches: [main, 'fix/hourly-personalised-outreach']
     paths:
       - '.github/workflows/opportunity-finder.yml'
       - 'scripts/opportunity_finder.py'
