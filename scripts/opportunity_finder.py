@@ -15,9 +15,9 @@ FEEDS = {
 LIMIT = 2_000_000
 SKIP = re.compile(
     r"\b(closed|filled|hired|cancelled|unpaid|volunteer|internship|for hire|"
-    r"open to work|offering services|application for|how to apply|guidelines)\b", re.I)
+    r"translator|translation|apague|open to work|offering services|application for|how to apply|guidelines)\b", re.I)
 SERVICE = re.compile(
-    r"automati|integrat|website|web dev|booking|crm|python|flask|api\b|webhook|"
+    r"automati|make \+|wordpress|word press|integrat|website|web dev|booking|crm|python|flask|api\b|webhook|"
     r"form\b|e-?mail|payment|landing page|backend|back.end|wordpress|n8n|make\.com", re.I)
 INDIA = re.compile(
     r"\b(india|inr|guwahati|delhi|mumbai|bengaluru|bangalore|kolkata|hyderabad|"
@@ -25,7 +25,7 @@ INDIA = re.compile(
 
 
 def parse(source, raw, now):
-    if len(raw) > LIMIT or b"<!" + b"DOCTYPE" in raw.upper() or b"\0" in raw:
+    if len(raw) > LIMIT or b"<!DOCTYPE" in raw.upper() or b"\0" in raw:
         raise ValueError("unsafe or oversized feed")
     items = ElementTree.fromstring(raw).findall("./channel/item")
     host = FEEDS[source].split("/")[2]
@@ -49,7 +49,7 @@ def parse(source, raw, now):
         if not now - timedelta(days=7) <= date <= now or SKIP.search(title):
             continue
         detail = re.sub(r"<[^>]*>", " ", item.findtext("description") or "")[:3000]
-        if not SERVICE.search(title + " " + detail):
+        if not SERVICE.search(title) and not (source == "Make" and SERVICE.search(detail)):
             continue
         # Never reproduce untrusted titles, contact details or HTML in a public report.
         region = "India mentioned" if INDIA.search(title + " " + detail) else "Check location"
