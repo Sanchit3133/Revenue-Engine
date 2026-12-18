@@ -53,7 +53,8 @@ Public intake is live. Automated outreach remains disabled until reply processin
 
 ### Automated acquisition lifecycle
 
-- GitHub Actions contains a read-only Overture preview and a daily acquisition workflow. The daily workflow is **gated off** until a restricted production database role, Brevo sender/reply receiver, production schema migration, market validation and end-to-end checks are complete.
+- [Hourly opportunity finder](https://github.com/Sanchit3133/Revenue-Engine/actions/workflows/opportunity-finder.yml) checks public hiring feeds at minute 37 UTC and publishes links and suggested scope questions. Review eligibility, prior contact and invitation terms before responding. Listings never enter the marketing database.
+- [Hourly personalised outreach](https://github.com/Sanchit3133/Revenue-Engine/actions/workflows/automated-acquisition-cycle.yml) checks the production service at minute 39 UTC after tests. GitHub can delay scheduled runs. Both enable flags, verified replies, validated markets, verified opt-ins, suppression checks and daily limits still apply. GitHub receives aggregate status only. No mailbox credentials or prospect lists belong in this repository. The read-only Overture preview remains separate.
 - Live automation uses the shared PostgreSQL database and never persists a runner-local SQLite database or pushes lead/contact history to Git.
 - See docs/phase-one-automation-setup.md for the exact production migration, limited-role grants, Brevo inbound setup and acceptance checklist. Live automation must remain disabled until that checklist is complete.
 
