@@ -7,6 +7,14 @@ import re
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
+# The hosted workflow executes this file directly from the repository root.
+if __name__ == "__main__" and not __package__:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.outreach_ai import project_question
+
 FEEDS = {
     "Make": "https://community.make.com/c/hire-a-pro/hire-help/74.rss",
     "n8n": "https://community.n8n.io/c/jobs/13.rss",
@@ -61,7 +69,9 @@ def scope_question(title, detail):
         for pattern, question in QUESTIONS:
             if re.search(pattern, part, re.I):
                 return question
-    return "Which manual step would you like to replace first, and how would you verify the result?"
+    return project_question(
+        title, detail, "Which manual step would you like to replace first, and how would you verify the result?"
+    )
 
 
 def parse(source, raw, now):

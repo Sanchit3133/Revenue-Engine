@@ -11,6 +11,7 @@ from app.lead_engine import is_valid_public_email, normalize_email
 from app.config import settings
 from app.consultation_handoff import new_handoff_material
 from app.models import LeadState
+from app.outreach_ai import first_contact
 from app.pipeline import transition
 from app.followup_scheduler import schedule_next_follow_up
 
@@ -277,6 +278,7 @@ _SIGNATURE = (
 
 def _build_first_contact_message(lead: Any, consultation_url: str | None = None) -> Message:
     name, topic, example = _review_context(lead)
+    topic, example = first_contact(name, topic, example)
     link = (f"\n\nIf you prefer, share the process privately here:\n{consultation_url}"
             if consultation_url else "")
     return Message(
